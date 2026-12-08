@@ -51,14 +51,8 @@ class Character:
 
         if self.landed:
             self.landed_elapsed += dt
-            # Keep the final lying pose completely still for three seconds.
-            if self.landed_elapsed <= self.REST_HOLD_DURATION:
-                self.y = self.lying_y
-            else:
-                # After the hold, only a barely visible breathing motion remains.
-                self.y = self.lying_y + math.sin(
-                    (self.landed_elapsed - self.REST_HOLD_DURATION) * 2.4
-                ) * 0.45
+            # Freeze the entire character in the final lying pose.
+            self.y = self.lying_y
             return
 
         if self.collapsing:
@@ -131,9 +125,20 @@ class Character:
             "right_knee": -25.0 + 6.0 * math.sin(t * 4.8),
         }
 
-        blend = self._smoothstep(p)
+        # Once landed, use fixed joint angles instead of oscillating values.
         if self.landed:
-            blend = 1.0
+            return {
+                "left_arm": 48.0,
+                "left_elbow": 68.0,
+                "right_arm": -36.0,
+                "right_elbow": -72.0,
+                "left_leg": -24.0,
+                "left_knee": 31.0,
+                "right_leg": 19.0,
+                "right_knee": -25.0,
+            }
+
+        blend = self._smoothstep(p)
         return {
             key: self._lerp(fall[key], lying[key], blend)
             for key in fall
