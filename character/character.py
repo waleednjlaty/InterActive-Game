@@ -32,9 +32,7 @@ class Character:
         self.impact_time = 0.0
         self.landed_elapsed = 0.0
         self.sit_started = False
-        self.sit_progress = 0.0
         self.scratch_time = 0.0
-        self.sit_anchor_y = None
 
         self.upright_landing_y = self.ground_y - (140 * self.SCALE)
         self.lying_y = self.ground_y - self.HEAD_RADIUS - (340 - 350) * self.SCALE
@@ -148,21 +146,15 @@ class Character:
         """Begin the seated reaction after the rifle has finished landing."""
         if self.landed and not self.sit_started:
             self.sit_started = True
-            self.sit_progress = 0.0
             self.scratch_time = 0.0
-            self.sit_anchor_y = self.y
 
     def update(self, dt):
         self.elapsed += dt
 
         if self.sit_started:
-            self.sit_progress = self._clamp(self.sit_progress + dt / 0.85)
             self.scratch_time += dt
-            blend = self._smoothstep(self.sit_progress)
-            # Rotate the torso in the screen's XY plane only. Keep the hip
-            # pivot at its exact landing coordinate throughout the sit-up.
-            # Keep the same left-facing (-X) orientation through the sit reaction.
-            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 90.0, blend)
+            # Preserve the left-facing (-X) body orientation while scratching.
+            self.pose_angle = self.COLLAPSE_ANGLE
             self._keep_body_on_floor()
             return
 
