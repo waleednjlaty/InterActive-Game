@@ -38,7 +38,6 @@ def load_akm_sprite():
         raise RuntimeError("CairoSVG is required to render the AKM SVG. Install requirements.txt.")
     png_bytes = cairosvg.svg2png(url=str(svg_path), output_width=260, output_height=93)
     original = pygame.image.load(io.BytesIO(png_bytes), "akm.png").convert_alpha()
-    # Reduce the rifle to a scale that sits naturally beside the stick figure.
     return pygame.transform.smoothscale(original, (130, 47))
 
 
@@ -58,11 +57,7 @@ class FallingAKM:
 
     def update(self, dt, character):
         self.impact_flash = max(0.0, self.impact_flash - dt)
-        if self.landed:
-            return
-
-        # The rifle starts falling only after the character has settled.
-        if not character.landed:
+        if self.landed or not character.landed:
             return
 
         self.velocity_y += self.gravity * dt
@@ -73,7 +68,6 @@ class FallingAKM:
         if not self.hit_head:
             head_x, head_y = character.head_position()
             self.x = head_x
-            # Contact point: the lower edge of the smaller rifle touches the head.
             head_top = head_y - 22
             rifle_half_height = self.sprite.get_height() / 2
             head_contact_y = head_top - rifle_half_height + 3
@@ -81,15 +75,15 @@ class FallingAKM:
             if self.y >= head_contact_y:
                 self.y = head_contact_y
                 self.hit_head = True
-                # A small rebound makes the impact readable, then gravity brings
-                # the rifle down to the floor instead of leaving it on the head.
                 self.velocity_y = -135.0
-                self.velocity_x = 95.0
-                self.angular_velocity = 115.0
+                self.velocity_x = 180.0
+                # Turn the rifle toward a horizontal, side-resting position.
+                self.rotation = 0.0
+                self.angular_velocity = 0.0
                 self.impact_flash = 0.18
             return
 
-        # The frame's bottom edge is the floor. Use the rotated sprite bounds.
+        # The rifle settles flat on its side, with its bottom exactly on the floor.
         rotated = pygame.transform.rotate(self.sprite, self.rotation)
         floor_y = settings.GROUND_Y - rotated.get_height() / 2
         if self.y >= floor_y:
@@ -97,6 +91,7 @@ class FallingAKM:
             self.velocity_x = 0.0
             self.velocity_y = 0.0
             self.angular_velocity = 0.0
+            self.rotation = 0.0
             self.landed = True
             self.impact_flash = 0.16
 
@@ -161,6 +156,14 @@ def main():
     else:
         print("Could not open a camera. Check Windows camera permissions and CAMERA_INDEX.")
 
+    # Keep every game object inside the playable area; the bottom edge is the floor.
+    play_area = pygame.Rect(
+        settings.BORDER_MARGIN + settings.BORDER_WIDTH,
+        settings.BORDER_MARGIN + settings.BORDER_WIDTH,
+        settings.WIDTH - 2 * (settings.BORDER_MARGIN + settings.BORDER_WIDTH),
+        settings.GROUND_Y - (settings.BORDER_MARGIN + settings.BORDER_WIDTH),
+    )
+
     running = True
     while running:
         dt = min(clock.tick(settings.FPS) / 1000.0, 0.05)
@@ -174,8 +177,13 @@ def main():
         akm.update(dt, character)
 
         draw_background(screen)
+
+        # Clip character and rifle rendering at the exact inner floor boundary.
+        screen.set_clip(play_area)
         character.draw(screen)
         akm.draw(screen)
+        screen.set_clip(None)
+
         finger = draw_camera_preview(screen, camera, font, tracker)
 
         if finger is not None:
