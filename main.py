@@ -37,7 +37,9 @@ def load_akm_sprite():
     if cairosvg is None:
         raise RuntimeError("CairoSVG is required to render the AKM SVG. Install requirements.txt.")
     png_bytes = cairosvg.svg2png(url=str(svg_path), output_width=260, output_height=93)
-    return pygame.image.load(io.BytesIO(png_bytes), "akm.png").convert_alpha()
+    original = pygame.image.load(io.BytesIO(png_bytes), "akm.png").convert_alpha()
+    # Reduce the rifle to a scale that sits naturally beside the stick figure.
+    return pygame.transform.smoothscale(original, (130, 47))
 
 
 class FallingAKM:
@@ -45,45 +47,71 @@ class FallingAKM:
         self.sprite = sprite
         self.x = float(character.x)
         self.y = -100.0
+        self.velocity_x = 0.0
         self.velocity_y = 0.0
         self.gravity = 1800.0
         self.rotation = -12.0
         self.angular_velocity = 0.0
+        self.hit_head = False
         self.landed = False
         self.impact_flash = 0.0
 
     def update(self, dt, character):
+        self.impact_flash = max(0.0, self.impact_flash - dt)
         if self.landed:
-            self.impact_flash = max(0.0, self.impact_flash - dt)
             return
 
-        # Wait until the character has landed before dropping the rifle.
-        # Otherwise the moving head can make the target position negative,
-        # causing the rifle to be marked as landed while still off-screen.
+        # The rifle starts falling only after the character has settled.
         if not character.landed:
             return
 
         self.velocity_y += self.gravity * dt
         self.y += self.velocity_y * dt
+        self.x += self.velocity_x * dt
         self.rotation += self.angular_velocity * dt
 
-        # The rifle rests across the top of the stick figure's head.
-        head_x, head_y = character.head_position()
-        self.x = head_x
-        rest_y = head_y - 44
-        if self.y >= rest_y:
-            self.y = rest_y
+        if not self.hit_head:
+            head_x, head_y = character.head_position()
+            self.x = head_x
+            # Contact point: the lower edge of the smaller rifle touches the head.
+            head_top = head_y - 22
+            rifle_half_height = self.sprite.get_height() / 2
+            head_contact_y = head_top - rifle_half_height + 3
+
+            if self.y >= head_contact_y:
+                self.y = head_contact_y
+                self.hit_head = True
+                # A small rebound makes the impact readable, then gravity brings
+                # the rifle down to the floor instead of leaving it on the head.
+                self.velocity_y = -135.0
+                self.velocity_x = 95.0
+                self.angular_velocity = 115.0
+                self.impact_flash = 0.18
+            return
+
+        # The frame's bottom edge is the floor. Use the rotated sprite bounds.
+        rotated = pygame.transform.rotate(self.sprite, self.rotation)
+        floor_y = settings.GROUND_Y - rotated.get_height() / 2
+        if self.y >= floor_y:
+            self.y = floor_y
+            self.velocity_x = 0.0
             self.velocity_y = 0.0
             self.angular_velocity = 0.0
             self.landed = True
-            self.impact_flash = 0.22
+            self.impact_flash = 0.16
 
     def draw(self, surface):
         rotated = pygame.transform.rotate(self.sprite, self.rotation)
         surface.blit(rotated, rotated.get_rect(center=(round(self.x), round(self.y))))
         if self.impact_flash > 0:
-            radius = int(18 * (self.impact_flash / 0.22))
-            pygame.draw.circle(surface, (245, 190, 45), (round(self.x), round(self.y + 25)), max(2, radius), 3)
+            radius = int(15 * (self.impact_flash / 0.18))
+            pygame.draw.circle(
+                surface,
+                (245, 190, 45),
+                (round(self.x), round(self.y + 18)),
+                max(2, radius),
+                3,
+            )
 
 
 def draw_camera_preview(screen, camera, font, tracker):
