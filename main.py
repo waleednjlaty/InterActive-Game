@@ -168,10 +168,6 @@ def draw_camera_preview(screen, camera, font, tracker):
     screen.blit(surface, (x, y))
     pygame.draw.rect(screen, (15, 15, 15), (x, y, 260, 195), 3)
 
-    if finger is not None:
-        fx, fy = int(x + finger[0] * 260), int(y + finger[1] * 195)
-        pygame.draw.circle(screen, (40, 235, 90), (fx, fy), 8)
-        pygame.draw.circle(screen, (255, 255, 255), (fx, fy), 11, 2)
     return finger
 
 
@@ -222,15 +218,6 @@ def main():
         screen.set_clip(None)
 
         finger = draw_camera_preview(screen, camera, font, tracker)
-
-        if finger is not None:
-            cursor = (int(finger[0] * settings.WIDTH), int(finger[1] * settings.HEIGHT))
-            pygame.draw.circle(screen, (40, 235, 90), cursor, 10, 3)
-            label = font.render("Index fingertip", True, (20, 100, 40))
-            screen.blit(label, (70, 65))
-        else:
-            label = font.render("Show your hand to track the index finger", True, (25, 25, 25))
-            screen.blit(label, (70, 65))
 
         pygame.display.flip()
 
