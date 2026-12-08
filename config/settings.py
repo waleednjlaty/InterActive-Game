@@ -9,3 +9,6 @@ BORDER_MARGIN = 50
 BORDER_WIDTH = 7
 
 CHARACTER_COLOR = (0, 0, 0)
+
+# The inner bottom edge of the frame is the floor.
+FLOOR_Y = HEIGHT - BORDER_MARGIN - BORDER_WIDTH
