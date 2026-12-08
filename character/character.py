@@ -1,64 +1,89 @@
-
 import pygame
+
+from config import settings
 from .skeleton import Skeleton
 
 
 class Character:
-
-    def __init__(self):
+    def __init__(self, x=None, y=-200):
         self.skeleton = Skeleton()
-        self.color = (0, 0, 0)
-        self.stunned = False
-        self.stun_timer = 0
-        self.x = 640
-        self.y = -100
+        self.color = settings.CHARACTER_COLOR
+        self.x = float(settings.WIDTH // 2 if x is None else x)
+        # y is the world-space position of the skeleton hip.
+        self.y = float(y)
 
-        self.velocity_y = 0
-        self.gravity = 1800
-
+        self.velocity_y = 0.0
+        self.gravity = 1800.0
         self.grounded = False
-        self.rotation = 0
+        self.stunned = False
+        self.stun_timer = 0.0
+
+        hip_y = self.skeleton.joints["hip"][1]
+        foot_y = max(
+            self.skeleton.joints["left_foot"][1],
+            self.skeleton.joints["right_foot"][1],
+        )
+        self.ground_y = float(settings.FLOOR_Y - (foot_y - hip_y))
 
     def update(self, dt):
+        dt = max(0.0, float(dt))
+
         if not self.grounded:
             self.velocity_y += self.gravity * dt
-            self.y += self.velocity_y * dt
+            next_y = self.y + self.velocity_y * dt
 
-            if self.y >= 350:
-                self.y = 350
-                self.velocity_y = 0
+            if next_y >= self.ground_y:
+                self.y = self.ground_y
+                self.velocity_y = 0.0
                 self.grounded = True
+            else:
+                self.y = next_y
+
         if self.stunned:
             self.stun_timer += dt
 
-    def draw(self, screen):
-        j = self.skeleton.joints
+    def stun(self):
+        """Enter the stunned state once, preserving the original timer."""
+        if not self.stunned:
+            self.stunned = True
+            self.stun_timer = 0.0
 
-        # نحرك جميع المفاصل مع الشخصية
-        offset_y = int(self.y - 350)
-
-        def pos(point):
-            return (point[0], point[1] + offset_y)
-
-        pygame.draw.circle(
-            screen, self.color, pos(j["head"]), 20, 3
+    def get_head_hitbox(self):
+        head_x, head_y = self.skeleton.joints["head"]
+        radius = 20
+        hip_y = self.skeleton.joints["hip"][1]
+        return pygame.Rect(
+            round(self.x + head_x - self.skeleton.joints["hip"][0] - radius),
+            round(self.y + head_y - hip_y - radius),
+            radius * 2,
+            radius * 2,
         )
 
-        self.draw_line(screen, pos(j["neck"]), pos(j["hip"]))
-        self.draw_line(screen, pos(j["left_shoulder"]), pos(j["left_elbow"]))
-        self.draw_line(screen, pos(j["left_elbow"]), pos(j["left_hand"]))
+    def draw(self, screen):
+        joints = self.skeleton.joints
+        hip_x, hip_y = joints["hip"]
+        offset_x = int(self.x - hip_x)
+        offset_y = int(self.y - hip_y)
 
-        self.draw_line(screen, pos(j["right_shoulder"]), pos(j["right_elbow"]))
-        self.draw_line(screen, pos(j["right_elbow"]), pos(j["right_hand"]))
+        def pos(point):
+            return (point[0] + offset_x, point[1] + offset_y)
 
-        self.draw_line(screen, pos(j["neck"]), pos(j["left_shoulder"]))
-        self.draw_line(screen, pos(j["neck"]), pos(j["right_shoulder"]))
+        pygame.draw.circle(screen, self.color, pos(joints["head"]), 20, 3)
 
-        self.draw_line(screen, pos(j["hip"]), pos(j["left_knee"]))
-        self.draw_line(screen, pos(j["left_knee"]), pos(j["left_foot"]))
-
-        self.draw_line(screen, pos(j["hip"]), pos(j["right_knee"]))
-        self.draw_line(screen, pos(j["right_knee"]), pos(j["right_foot"]))
-
-    def draw_line(self, screen, start, end):
-        pygame.draw.line(screen, self.color, start, end, 4)
+        segments = (
+            ("neck", "hip"),
+            ("left_shoulder", "left_elbow"),
+            ("left_elbow", "left_hand"),
+            ("right_shoulder", "right_elbow"),
+            ("right_elbow", "right_hand"),
+            ("neck", "left_shoulder"),
+            ("neck", "right_shoulder"),
+            ("hip", "left_knee"),
+            ("left_knee", "left_foot"),
+            ("hip", "right_knee"),
+            ("right_knee", "right_foot"),
+        )
+        for start, end in segments:
+            pygame.draw.line(
+                screen, self.color, pos(joints[start]), pos(joints[end]), 4
+            )
