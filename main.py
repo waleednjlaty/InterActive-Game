@@ -45,7 +45,6 @@ class FallingAKM:
     """Drop vertically, hit the head, rebound in a rightward arc, and land."""
 
     CHARACTER_REST_DELAY = 3.0
-    HIT_PAUSE = 0.12
     REBOUND_SPEED_X = 245.0
     REBOUND_SPEED_Y = -390.0
     ARC_GRAVITY = 980.0
@@ -61,7 +60,6 @@ class FallingAKM:
         self.gravity = 1800.0
         self.rotation = 90.0
         self.hit_head = False
-        self.hit_pause = 0.0
         self.arc_started = False
         self.floor_contact = False
         self.floor_slide_elapsed = 0.0
@@ -109,26 +107,16 @@ class FallingAKM:
             if self.y >= contact_y:
                 self.y = contact_y
                 self.hit_head = True
-                self.velocity_y = 0.0
-                self.hit_pause = 0.0
+                self.velocity_x = self.REBOUND_SPEED_X
+                self.velocity_y = self.REBOUND_SPEED_Y
                 self.impact_flash = 0.18
             return
 
-        # A tiny impact beat, then launch the rifle up and to the right.
-        if not self.arc_started:
-            self.hit_pause += dt
-            if self.hit_pause >= self.HIT_PAUSE:
-                self.arc_started = True
-                self.velocity_x = self.REBOUND_SPEED_X
-                self.velocity_y = self.REBOUND_SPEED_Y
-            return
-
+        # Immediately rebound up and to the right after head contact.
         self.velocity_y += self.ARC_GRAVITY * dt
         self.x += self.velocity_x * dt
         self.y += self.velocity_y * dt
 
-        # Rotate smoothly as it follows the arc: vertical at impact, tilted on descent.
-        horizontal_speed = max(0.0, min(1.0, self.velocity_x / self.REBOUND_SPEED_X))
         descent = max(0.0, min(1.0, (self.velocity_y + 120.0) / 520.0))
         target_rotation = 90.0 - 72.0 * descent
         self.rotation += (target_rotation - self.rotation) * min(1.0, dt * 5.0)
