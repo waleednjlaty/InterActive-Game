@@ -1,14 +1,16 @@
-"""A compact classic stickman that falls once and rests on the frame floor."""
+"""A compact, bold silhouette stickman that falls onto the frame floor."""
 import pygame
 from .skeleton import Skeleton
 
 
 class Character:
-    SCALE = 0.38
+    # Gives the figure an overall height of about 160 px at 1280x720.
+    SCALE = 0.48
+    HEAD_RADIUS = 22
 
     def __init__(self, x=640, ground_y=670):
         self.skeleton = Skeleton()
-        self.color = (12, 12, 12)
+        self.color = (0, 0, 0)
         self.x = float(x)
         self.y = -60.0
         self.ground_y = float(ground_y)
@@ -43,21 +45,22 @@ class Character:
                 round(350 + (y - 350) * scale + offset_y),
             )
 
-        def line(start, end, width=2):
+        def line(start, end, width):
+            # Rounded ends create the smooth, solid stick-figure silhouette.
+            radius = width // 2
             pygame.draw.line(surface, self.color, start, end, width)
-            radius = max(1, width // 2)
             pygame.draw.circle(surface, self.color, start, radius)
             pygame.draw.circle(surface, self.color, end, radius)
 
-        pygame.draw.circle(surface, self.color, point("head"), 8, 2)
-        line(point("neck"), point("hip"), 3)
-        line(point("neck"), point("left_shoulder"))
-        line(point("neck"), point("right_shoulder"))
-        line(point("left_shoulder"), point("left_elbow"))
-        line(point("left_elbow"), point("left_hand"))
-        line(point("right_shoulder"), point("right_elbow"))
-        line(point("right_elbow"), point("right_hand"))
-        line(point("hip"), point("left_knee"))
-        line(point("left_knee"), point("left_foot"))
-        line(point("hip"), point("right_knee"))
-        line(point("right_knee"), point("right_foot"))
+        pygame.draw.circle(surface, self.color, point("head"), self.HEAD_RADIUS)
+        line(point("neck"), point("hip"), 14)
+        line(point("neck"), point("left_shoulder"), 12)
+        line(point("neck"), point("right_shoulder"), 12)
+        line(point("left_shoulder"), point("left_elbow"), 12)
+        line(point("left_elbow"), point("left_hand"), 12)
+        line(point("right_shoulder"), point("right_elbow"), 12)
+        line(point("right_elbow"), point("right_hand"), 12)
+        line(point("hip"), point("left_knee"), 14)
+        line(point("left_knee"), point("left_foot"), 14)
+        line(point("hip"), point("right_knee"), 14)
+        line(point("right_knee"), point("right_foot"), 14)
