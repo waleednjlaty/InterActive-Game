@@ -9,8 +9,8 @@ BORDER_MARGIN = 50
 BORDER_WIDTH = 7
 CHARACTER_COLOR = (12, 12, 12)
 ACCENT_COLOR = (255, 190, 0)
-# The bottom edge of the frame is the floor; there is no separate ground line.
-GROUND_Y = HEIGHT - BORDER_MARGIN
+# The floor is the inner/top edge of the frame's bottom border.
+GROUND_Y = HEIGHT - BORDER_MARGIN - BORDER_WIDTH
 CAMERA_INDEX = 0
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
