@@ -26,9 +26,15 @@ class Character:
         self.collapsing = False
         self.collapse_progress = 0.0
         self.pose_angle = 0.0
+        self.angular_velocity = 0.0
+        self.angular_acceleration = 0.0
         self.elapsed = 0.0
         self.impact_time = 0.0
         self.landed_elapsed = 0.0
+        self.sit_started = False
+        self.sit_progress = 0.0
+        self.scratch_time = 0.0
+        self.sit_anchor_y = None
 
         self.upright_landing_y = self.ground_y - (140 * self.SCALE)
         self.lying_y = self.ground_y - self.HEAD_RADIUS - (340 - 350) * self.SCALE
@@ -46,40 +52,80 @@ class Character:
     def _lerp(start, end, amount):
         return start + (end - start) * amount
 
+    def _lowest_local_y(self, angle_degrees):
+        angle = math.radians(angle_degrees)
+        cosine = math.cos(angle)
+        sine = math.sin(angle)
+        lowest = float("-inf")
+        for px, py in self.skeleton.joints.values():
+            dx = (px - 640) * self.SCALE
+            dy = (py - 340) * self.SCALE
+            rotated_y = dx * sine + dy * cosine
+            lowest = max(lowest, rotated_y)
+        return lowest
+
+    def _keep_body_on_floor(self):
+        # The hip is the body's rotation pivot. Move that pivot only as much as
+        # needed to keep the lowest joint touching the floor during the fall.
+        pivot_y = self.ground_y - self._lowest_local_y(self.pose_angle)
+        self.y = pivot_y + (350 - 340) * self.SCALE
+
+    def start_sit_scratch(self):
+        """Begin the seated reaction after the rifle has finished landing."""
+        if self.landed and not self.sit_started:
+            self.sit_started = True
+            self.sit_progress = 0.0
+            self.scratch_time = 0.0
+            self.sit_anchor_y = self.y
+
     def update(self, dt):
         self.elapsed += dt
 
+        if self.sit_started:
+            self.sit_progress = self._clamp(self.sit_progress + dt / 0.85)
+            self.scratch_time += dt
+            blend = self._smoothstep(self.sit_progress)
+            # Rotate the torso in the screen's XY plane only. Keep the hip
+            # pivot at its exact landing coordinate throughout the sit-up.
+            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 0.0, blend)
+            self.y = self.sit_anchor_y
+            return
+
         if self.landed:
             self.landed_elapsed += dt
-            # Freeze the entire character in the final lying pose.
             self.y = self.lying_y
             return
 
         if self.collapsing:
-            self.collapse_progress = min(
-                1.0, self.collapse_progress + dt / self.COLLAPSE_DURATION
-            )
-            p = self.collapse_progress
+            # Treat the torso as a falling rigid body. Gravity creates torque;
+            # angular damping absorbs energy as the body settles on the floor.
+            angle = math.radians(self.pose_angle)
+            lever_length = 70.0
+            gravity_torque = (self.gravity / lever_length) * math.sin(angle)
+            self.angular_acceleration = gravity_torque - 2.8 * self.angular_velocity
+            self.angular_velocity += self.angular_acceleration * dt
+            self.pose_angle += math.degrees(self.angular_velocity * dt)
 
-            if p < 0.72:
-                t = self._smoothstep(p / 0.72)
-                self.pose_angle = self._lerp(0.0, 101.0, t)
-                self.y = self._lerp(self.upright_landing_y, self.lying_y + 5.0, t)
-            else:
-                t = self._smoothstep((p - 0.72) / 0.28)
-                self.pose_angle = self._lerp(101.0, 90.0, t)
-                self.y = self._lerp(self.lying_y + 5.0, self.lying_y, t)
-
-            if p >= 1.0:
-                self.y = self.lying_y
+            if self.pose_angle >= self.COLLAPSE_ANGLE:
                 self.pose_angle = self.COLLAPSE_ANGLE
+                self.angular_velocity = max(0.0, self.angular_velocity) * 0.18
+
+            self.collapse_progress = self._clamp(self.pose_angle / self.COLLAPSE_ANGLE)
+            self._keep_body_on_floor()
+
+            # A small amount of angular motion remains until the body naturally
+            # loses momentum; then freeze the final pose.
+            if self.pose_angle >= 88.0 and abs(self.angular_velocity) < 0.22:
+                self.pose_angle = self.COLLAPSE_ANGLE
+                self.angular_velocity = 0.0
+                self.y = self.lying_y
                 self.landed = True
                 self.landed_elapsed = 0.0
             return
 
         self.pose_angle = (
-            math.sin(self.elapsed * 5.2) * 3.5
-            + math.sin(self.elapsed * 8.1) * 1.2
+            math.sin(self.elapsed * 5.2) * 2.0
+            + math.sin(self.elapsed * 8.1) * 0.7
         )
         self.velocity_y += self.gravity * dt
         self.y += self.velocity_y * dt
@@ -88,6 +134,8 @@ class Character:
             self.y = self.upright_landing_y
             self.velocity_y = 0.0
             self.collapsing = True
+            # Initial angular impulse starts the topple; gravity drives the rest.
+            self.angular_velocity = 2.35
             self.impact_time = self.elapsed
 
     def head_position(self):
@@ -104,6 +152,9 @@ class Character:
     def _limb_angles(self):
         t = self.elapsed
         p = self.collapse_progress if self.collapsing else 0.0
+        # Limb inertia reacts to the torso's angular speed instead of following
+        # a timed "sleep pose" animation.
+        swing = min(1.0, abs(self.angular_velocity) / 3.0) if self.collapsing else 0.0
         fall = {
             "left_arm": 17.0 * math.sin(t * 7.0),
             "left_elbow": 24.0 + 17.0 * math.sin(t * 8.0 + 0.5),
@@ -114,33 +165,52 @@ class Character:
             "right_leg": 16.0 * math.sin(t * 6.0 + 0.7),
             "right_knee": -13.0 * math.sin(t * 7.0 + 0.8),
         }
-        lying = {
-            "left_arm": 48.0 + 9.0 * math.sin(t * 5.0),
-            "left_elbow": 68.0 + 8.0 * math.sin(t * 6.0 + 0.4),
-            "right_arm": -36.0 + 7.0 * math.sin(t * 4.7 + 1.0),
-            "right_elbow": -72.0 + 9.0 * math.sin(t * 5.5),
-            "left_leg": -24.0 + 5.0 * math.sin(t * 4.2),
-            "left_knee": 31.0 + 7.0 * math.sin(t * 5.0 + 0.8),
-            "right_leg": 19.0 + 4.0 * math.sin(t * 4.5 + 0.6),
-            "right_knee": -25.0 + 6.0 * math.sin(t * 4.8),
+        # Tuck the arms toward the torso and draw both legs together as the
+        # body settles. Opposite angles mirror the pose on each side.
+        impact_pose = {
+            "left_arm": -35.0 - 8.0 * swing,
+            "left_elbow": -55.0 - 8.0 * swing,
+            "right_arm": 35.0 + 8.0 * swing,
+            "right_elbow": 55.0 + 8.0 * swing,
+            "left_leg": -17.0,
+            "left_knee": -7.0,
+            "right_leg": 17.0,
+            "right_knee": 7.0,
         }
 
         # Once landed, use fixed joint angles instead of oscillating values.
+        if self.sit_started:
+            # One hand reaches the crown and makes a small repeated scratching
+            # motion; the other arm balances beside the body.
+            scratch = math.sin(self.scratch_time * 13.0) * 7.0
+            return {
+                # Left arm reaches the left side of the head; the right arm
+                # braces the seated body. Both legs fold toward screen-left.
+                "left_arm": -112.0 + scratch,
+                "left_elbow": -28.0 + scratch * 0.55,
+                "right_arm": 8.0,
+                "right_elbow": 18.0,
+                "left_leg": 72.0,
+                "left_knee": -88.0,
+                "right_leg": 72.0,
+                "right_knee": -88.0,
+            }
+
         if self.landed:
             return {
-                "left_arm": 48.0,
-                "left_elbow": 68.0,
-                "right_arm": -36.0,
-                "right_elbow": -72.0,
-                "left_leg": -24.0,
-                "left_knee": 31.0,
-                "right_leg": 19.0,
-                "right_knee": -25.0,
+                "left_arm": -35.0,
+                "left_elbow": -55.0,
+                "right_arm": 35.0,
+                "right_elbow": 55.0,
+                "left_leg": -17.0,
+                "left_knee": -7.0,
+                "right_leg": 17.0,
+                "right_knee": 7.0,
             }
 
         blend = self._smoothstep(p)
         return {
-            key: self._lerp(fall[key], lying[key], blend)
+            key: self._lerp(fall[key], impact_pose[key], blend)
             for key in fall
         }
 
@@ -218,6 +288,16 @@ class Character:
         pygame.gfxdraw.aacircle(
             surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
+        if self.sit_started:
+            # A small profile nose points toward X- (screen-left); no Z-axis
+            # depth or rotation is used in this 2D pose.
+            pygame.draw.line(
+                surface, self.color,
+                (head_center[0] - self.HEAD_RADIUS + 2, head_center[1] + 1),
+                (head_center[0] - self.HEAD_RADIUS - 4, head_center[1] + 3),
+                4,
+            )
+
         draw_line(neck, hip, 14)
         draw_line(neck, left_shoulder, 12)
         draw_line(neck, right_shoulder, 12)
