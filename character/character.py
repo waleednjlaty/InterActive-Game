@@ -31,6 +31,9 @@ class Character:
         self.elapsed = 0.0
         self.impact_time = 0.0
         self.landed_elapsed = 0.0
+        self.sit_started = False
+        self.sit_progress = 0.0
+        self.scratch_time = 0.0
 
         self.upright_landing_y = self.ground_y - (140 * self.SCALE)
         self.lying_y = self.ground_y - self.HEAD_RADIUS - (340 - 350) * self.SCALE
@@ -66,8 +69,25 @@ class Character:
         pivot_y = self.ground_y - self._lowest_local_y(self.pose_angle)
         self.y = pivot_y + (350 - 340) * self.SCALE
 
+    def start_sit_scratch(self):
+        """Begin the seated reaction after the rifle has finished landing."""
+        if self.landed and not self.sit_started:
+            self.sit_started = True
+            self.sit_progress = 0.0
+            self.scratch_time = 0.0
+
     def update(self, dt):
         self.elapsed += dt
+
+        if self.sit_started:
+            self.sit_progress = self._clamp(self.sit_progress + dt / 0.85)
+            self.scratch_time += dt
+            blend = self._smoothstep(self.sit_progress)
+            # Raise the torso from the lying pose while keeping the pelvis near
+            # the floor; the bent legs form a simple seated silhouette.
+            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 0.0, blend)
+            self.y = self._lerp(self.lying_y, self.ground_y - 42.0, blend)
+            return
 
         if self.landed:
             self.landed_elapsed += dt
@@ -157,6 +177,21 @@ class Character:
         }
 
         # Once landed, use fixed joint angles instead of oscillating values.
+        if self.sit_started:
+            # One hand reaches the crown and makes a small repeated scratching
+            # motion; the other arm balances beside the body.
+            scratch = math.sin(self.scratch_time * 13.0) * 7.0
+            return {
+                "left_arm": -8.0,
+                "left_elbow": -18.0,
+                "right_arm": -112.0 + scratch,
+                "right_elbow": -28.0 + scratch * 0.55,
+                "left_leg": -72.0,
+                "left_knee": 88.0,
+                "right_leg": 72.0,
+                "right_knee": -88.0,
+            }
+
         if self.landed:
             return {
                 "left_arm": -35.0,
