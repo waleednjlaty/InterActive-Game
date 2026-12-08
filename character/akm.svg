@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="300" viewBox="0 0 840 300">
+  <title>Original stylized AKM side-view game sprite</title>
+  <g stroke="#171717" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#9a6037" d="M42 111 L194 111 L224 137 L208 183 L166 177 L146 158 L45 158 Z"/>
+    <path fill="#272b2c" d="M192 111 L530 111 L566 130 L559 174 L520 184 L205 170 Z"/>
+    <path fill="#a96c3e" d="M270 89 L474 89 L490 113 L270 113 Z"/>
+    <path fill="#a96c3e" d="M277 176 L480 176 L465 205 L292 205 Z"/>
+    <path fill="#272b2c" d="M521 122 L772 122 L792 135 L792 151 L551 151 L536 164 L518 155 Z"/>
+    <path fill="#272b2c" d="M753 112 L781 112 L781 164 L753 164 Z"/>
+    <path fill="#252525" d="M395 168 L452 168 L473 275 L433 282 L403 221 Z"/>
+    <path fill="#8f5833" d="M236 166 L280 169 L271 251 L226 240 Z"/>
+    <path fill="#242424" d="M309 168 L362 168 L360 190 L309 190 Z"/>
+    <path fill="#1b1b1b" d="M430 109 L461 109 L461 80 L446 80 L446 109"/>
+    <path fill="#242424" d="M570 113 L585 73 L601 73 L590 123"/>
+    <path fill="#242424" d="M710 119 L724 83 L739 83 L735 124"/>
+  </g>
+  <g fill="none" stroke="#d7a06a" stroke-width="5" opacity=".8">
+    <path d="M60 124 L177 124 M292 101 L455 101 M298 187 L458 187"/>
+  </g>
+  <g fill="#111">
+    <circle cx="238" cy="142" r="8"/><circle cx="496" cy="143" r="7"/>
+  </g>
+</svg>

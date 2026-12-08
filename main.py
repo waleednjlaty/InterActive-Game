@@ -1,14 +1,25 @@
-"""Minimal scene: background, falling stick figure, and live webcam preview."""
+"""Interactive stick figure scene with an AKM prop and index-finger tracking."""
+import io
+from pathlib import Path
+
 import cv2
 import pygame
 
 from config import settings
 from character.character import Character
 from environment.background import draw_background
+from vision.hand_tracking import HandTracker
+
+try:
+    import cairosvg
+except ImportError:
+    cairosvg = None
+
+
+ROOT = Path(__file__).resolve().parent
 
 
 def open_camera():
-    # CAP_DSHOW is preferred on Windows; fall back to the default backend.
     camera = cv2.VideoCapture(settings.CAMERA_INDEX, cv2.CAP_DSHOW)
     if not camera.isOpened():
         camera.release()
@@ -21,27 +32,76 @@ def open_camera():
     return None
 
 
-def draw_camera_preview(screen, camera, font):
+def load_akm_sprite():
+    svg_path = ROOT / "character" / "akm.svg"
+    if cairosvg is None:
+        raise RuntimeError("CairoSVG is required to render the AKM SVG. Install requirements.txt.")
+    png_bytes = cairosvg.svg2png(url=str(svg_path), output_width=420, output_height=150)
+    return pygame.image.load(io.BytesIO(png_bytes), "akm.png").convert_alpha()
+
+
+class FallingAKM:
+    def __init__(self, sprite, character):
+        self.sprite = sprite
+        self.x = float(character.x)
+        self.y = -100.0
+        self.velocity_y = 0.0
+        self.gravity = 1800.0
+        self.rotation = -12.0
+        self.angular_velocity = 0.0
+        self.landed = False
+        self.impact_flash = 0.0
+
+    def update(self, dt, character):
+        if self.landed:
+            self.impact_flash = max(0.0, self.impact_flash - dt)
+            return
+        self.velocity_y += self.gravity * dt
+        self.y += self.velocity_y * dt
+        self.rotation += self.angular_velocity * dt
+
+        # The rifle rests across the top of the stick figure's head.
+        head_y = character.y + (200 - 350) * character.SCALE
+        rest_y = head_y - 28
+        if self.y >= rest_y:
+            self.y = rest_y
+            self.velocity_y = 0.0
+            self.angular_velocity = 0.0
+            self.landed = True
+            self.impact_flash = 0.22
+
+    def draw(self, surface):
+        rotated = pygame.transform.rotate(self.sprite, self.rotation)
+        surface.blit(rotated, rotated.get_rect(center=(round(self.x), round(self.y))))
+        if self.impact_flash > 0:
+            radius = int(18 * (self.impact_flash / 0.22))
+            pygame.draw.circle(surface, (245, 190, 45), (round(self.x), round(self.y + 25)), max(2, radius), 3)
+
+
+def draw_camera_preview(screen, camera, font, tracker):
     if camera is None:
-        message = font.render("Camera not available", True, (25, 25, 25))
-        screen.blit(message, (settings.WIDTH - 250, 70))
-        return
+        screen.blit(font.render("Camera not available", True, (25, 25, 25)), (settings.WIDTH - 250, 70))
+        return None
 
     ok, frame = camera.read()
     if not ok:
-        message = font.render("Camera feed unavailable", True, (25, 25, 25))
-        screen.blit(message, (settings.WIDTH - 270, 70))
-        return
+        screen.blit(font.render("Camera feed unavailable", True, (25, 25, 25)), (settings.WIDTH - 270, 70))
+        return None
 
     frame = cv2.flip(frame, 1)
-    frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    preview = cv2.resize(frame, (260, 195), interpolation=cv2.INTER_AREA)
-    surface = pygame.image.frombuffer(
-        preview.tobytes(), (preview.shape[1], preview.shape[0]), "RGB"
-    )
+    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    finger = tracker.process(rgb) if tracker is not None else None
+    preview = cv2.resize(rgb, (260, 195), interpolation=cv2.INTER_AREA)
+    surface = pygame.image.frombuffer(preview.tobytes(), (260, 195), "RGB")
     x, y = settings.WIDTH - 285, 65
     screen.blit(surface, (x, y))
     pygame.draw.rect(screen, (15, 15, 15), (x, y, 260, 195), 3)
+
+    if finger is not None:
+        fx, fy = int(x + finger[0] * 260), int(y + finger[1] * 195)
+        pygame.draw.circle(screen, (40, 235, 90), (fx, fy), 8)
+        pygame.draw.circle(screen, (255, 255, 255), (fx, fy), 11, 2)
+    return finger
 
 
 def main():
@@ -52,16 +112,22 @@ def main():
     font = pygame.font.Font(None, 25)
 
     character = Character(x=settings.WIDTH // 2, ground_y=settings.GROUND_Y)
+    akm_sprite = load_akm_sprite()
+    akm = FallingAKM(akm_sprite, character)
 
-    # Camera starts automatically when the program launches.
     camera = open_camera()
-    if camera is None:
+    tracker = None
+    if camera is not None:
+        try:
+            tracker = HandTracker()
+        except RuntimeError as error:
+            print(error)
+    else:
         print("Could not open a camera. Check Windows camera permissions and CAMERA_INDEX.")
 
     running = True
     while running:
         dt = min(clock.tick(settings.FPS) / 1000.0, 0.05)
-
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
@@ -69,13 +135,26 @@ def main():
                 running = False
 
         character.update(dt)
+        akm.update(dt, character)
 
         draw_background(screen)
         character.draw(screen)
-        draw_camera_preview(screen, camera, font)
+        akm.draw(screen)
+        finger = draw_camera_preview(screen, camera, font, tracker)
+
+        if finger is not None:
+            cursor = (int(finger[0] * settings.WIDTH), int(finger[1] * settings.HEIGHT))
+            pygame.draw.circle(screen, (40, 235, 90), cursor, 10, 3)
+            label = font.render("Index fingertip", True, (20, 100, 40))
+            screen.blit(label, (70, 65))
+        else:
+            label = font.render("Show your hand to track the index finger", True, (25, 25, 25))
+            screen.blit(label, (70, 65))
 
         pygame.display.flip()
 
+    if tracker is not None:
+        tracker.close()
     if camera is not None:
         camera.release()
     pygame.quit()
