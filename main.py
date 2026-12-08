@@ -68,7 +68,8 @@ class FallingAKM:
         self.rotation += self.angular_velocity * dt
 
         # The rifle rests across the top of the stick figure's head.
-        head_y = character.y + (200 - 350) * character.SCALE
+        head_x, head_y = character.head_position()
+        self.x = head_x
         rest_y = head_y - 44
         if self.y >= rest_y:
             self.y = rest_y
