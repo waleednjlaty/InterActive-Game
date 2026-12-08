@@ -194,9 +194,11 @@ class Character:
                 # The torso is rotated -90 degrees around Hips, so the left
                 # thigh needs a 180-degree local correction while the right
                 # thigh keeps a zero-degree correction.
-                "left_leg": 0.0,
+                # Both legs point toward screen-left (-X), matching the
+                # torso/head direction; knees remain fully extended.
+                "left_leg": 180.0,
                 "left_knee": 0.0,
-                "right_leg": 0.0,
+                "right_leg": 180.0,
                 "right_knee": 0.0,
             }
 
