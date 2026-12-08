@@ -11,6 +11,7 @@ class Character:
     HEAD_RADIUS = 22
     COLLAPSE_DURATION = 1.05
     COLLAPSE_ANGLE = 90.0
+    REST_HOLD_DURATION = 3.0
 
     def __init__(self, x=640, ground_y=670):
         self.skeleton = Skeleton()
@@ -27,7 +28,7 @@ class Character:
         self.pose_angle = 0.0
         self.elapsed = 0.0
         self.impact_time = 0.0
-        self.impact_bounce = 0.0
+        self.landed_elapsed = 0.0
 
         self.upright_landing_y = self.ground_y - (140 * self.SCALE)
         self.lying_y = self.ground_y - self.HEAD_RADIUS - (340 - 350) * self.SCALE
@@ -49,8 +50,15 @@ class Character:
         self.elapsed += dt
 
         if self.landed:
-            # Very small breathing motion keeps the resting figure from looking frozen.
-            self.y = self.lying_y + math.sin(self.elapsed * 2.4) * 0.8
+            self.landed_elapsed += dt
+            # Keep the final lying pose completely still for three seconds.
+            if self.landed_elapsed <= self.REST_HOLD_DURATION:
+                self.y = self.lying_y
+            else:
+                # After the hold, only a barely visible breathing motion remains.
+                self.y = self.lying_y + math.sin(
+                    (self.landed_elapsed - self.REST_HOLD_DURATION) * 2.4
+                ) * 0.45
             return
 
         if self.collapsing:
@@ -59,7 +67,6 @@ class Character:
             )
             p = self.collapse_progress
 
-            # A quick body drop, a slight overshoot, then a soft settle.
             if p < 0.72:
                 t = self._smoothstep(p / 0.72)
                 self.pose_angle = self._lerp(0.0, 101.0, t)
@@ -73,9 +80,9 @@ class Character:
                 self.y = self.lying_y
                 self.pose_angle = self.COLLAPSE_ANGLE
                 self.landed = True
+                self.landed_elapsed = 0.0
             return
 
-        # Airborne pose: irregular sway and acceleration rather than a rigid fall.
         self.pose_angle = (
             math.sin(self.elapsed * 5.2) * 3.5
             + math.sin(self.elapsed * 8.1) * 1.2
@@ -113,8 +120,6 @@ class Character:
             "right_leg": 16.0 * math.sin(t * 6.0 + 0.7),
             "right_knee": -13.0 * math.sin(t * 7.0 + 0.8),
         }
-
-        # Reflexive flail during the fall onto the floor, then loose asymmetric limbs.
         lying = {
             "left_arm": 48.0 + 9.0 * math.sin(t * 5.0),
             "left_elbow": 68.0 + 8.0 * math.sin(t * 6.0 + 0.4),
