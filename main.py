@@ -36,7 +36,7 @@ def load_akm_sprite():
     svg_path = ROOT / "character" / "akm.svg"
     if cairosvg is None:
         raise RuntimeError("CairoSVG is required to render the AKM SVG. Install requirements.txt.")
-    png_bytes = cairosvg.svg2png(url=str(svg_path), output_width=420, output_height=150)
+    png_bytes = cairosvg.svg2png(url=str(svg_path), output_width=260, output_height=93)
     return pygame.image.load(io.BytesIO(png_bytes), "akm.png").convert_alpha()
 
 
@@ -62,7 +62,7 @@ class FallingAKM:
 
         # The rifle rests across the top of the stick figure's head.
         head_y = character.y + (200 - 350) * character.SCALE
-        rest_y = head_y - 28
+        rest_y = head_y - 44
         if self.y >= rest_y:
             self.y = rest_y
             self.velocity_y = 0.0
