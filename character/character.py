@@ -34,6 +34,7 @@ class Character:
         self.sit_started = False
         self.sit_progress = 0.0
         self.scratch_time = 0.0
+        self.sit_anchor_y = None
 
         self.upright_landing_y = self.ground_y - (140 * self.SCALE)
         self.lying_y = self.ground_y - self.HEAD_RADIUS - (340 - 350) * self.SCALE
@@ -75,6 +76,7 @@ class Character:
             self.sit_started = True
             self.sit_progress = 0.0
             self.scratch_time = 0.0
+            self.sit_anchor_y = self.y
 
     def update(self, dt):
         self.elapsed += dt
@@ -83,10 +85,10 @@ class Character:
             self.sit_progress = self._clamp(self.sit_progress + dt / 0.85)
             self.scratch_time += dt
             blend = self._smoothstep(self.sit_progress)
-            # Raise the torso from the lying pose while keeping the pelvis near
-            # the floor; the bent legs form a simple seated silhouette.
+            # Rotate the torso in the screen's XY plane only. Keep the hip
+            # pivot at its exact landing coordinate throughout the sit-up.
             self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 0.0, blend)
-            self.y = self._lerp(self.lying_y, self.ground_y - 42.0, blend)
+            self.y = self.sit_anchor_y
             return
 
         if self.landed:
@@ -182,12 +184,14 @@ class Character:
             # motion; the other arm balances beside the body.
             scratch = math.sin(self.scratch_time * 13.0) * 7.0
             return {
-                "left_arm": -8.0,
-                "left_elbow": -18.0,
-                "right_arm": -112.0 + scratch,
-                "right_elbow": -28.0 + scratch * 0.55,
-                "left_leg": -72.0,
-                "left_knee": 88.0,
+                # Left arm reaches the left side of the head; the right arm
+                # braces the seated body. Both legs fold toward screen-left.
+                "left_arm": -112.0 + scratch,
+                "left_elbow": -28.0 + scratch * 0.55,
+                "right_arm": 8.0,
+                "right_elbow": 18.0,
+                "left_leg": 72.0,
+                "left_knee": -88.0,
                 "right_leg": 72.0,
                 "right_knee": -88.0,
             }
@@ -284,6 +288,16 @@ class Character:
         pygame.gfxdraw.aacircle(
             surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
+        if self.sit_started:
+            # A small profile nose points toward X- (screen-left); no Z-axis
+            # depth or rotation is used in this 2D pose.
+            pygame.draw.line(
+                surface, self.color,
+                (head_center[0] - self.HEAD_RADIUS + 2, head_center[1] + 1),
+                (head_center[0] - self.HEAD_RADIUS - 4, head_center[1] + 3),
+                4,
+            )
+
         draw_line(neck, hip, 14)
         draw_line(neck, left_shoulder, 12)
         draw_line(neck, right_shoulder, 12)
