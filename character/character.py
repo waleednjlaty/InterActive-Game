@@ -143,28 +143,30 @@ class Character:
             "right_leg": 16.0 * math.sin(t * 6.0 + 0.7),
             "right_knee": -13.0 * math.sin(t * 7.0 + 0.8),
         }
+        # Tuck the arms toward the torso and draw both legs together as the
+        # body settles. Opposite angles mirror the pose on each side.
         impact_pose = {
-            "left_arm": 48.0 + 24.0 * swing,
-            "left_elbow": 68.0 + 18.0 * swing,
-            "right_arm": -36.0 - 20.0 * swing,
-            "right_elbow": -72.0 - 16.0 * swing,
-            "left_leg": -24.0 - 12.0 * swing,
-            "left_knee": 31.0 + 15.0 * swing,
-            "right_leg": 19.0 + 10.0 * swing,
-            "right_knee": -25.0 - 13.0 * swing,
+            "left_arm": -35.0 - 8.0 * swing,
+            "left_elbow": -55.0 - 8.0 * swing,
+            "right_arm": 35.0 + 8.0 * swing,
+            "right_elbow": 55.0 + 8.0 * swing,
+            "left_leg": -17.0,
+            "left_knee": -7.0,
+            "right_leg": 17.0,
+            "right_knee": 7.0,
         }
 
         # Once landed, use fixed joint angles instead of oscillating values.
         if self.landed:
             return {
-                "left_arm": 48.0,
-                "left_elbow": 68.0,
-                "right_arm": -36.0,
-                "right_elbow": -72.0,
-                "left_leg": -24.0,
-                "left_knee": 31.0,
-                "right_leg": 19.0,
-                "right_knee": -25.0,
+                "left_arm": -35.0,
+                "left_elbow": -55.0,
+                "right_arm": 35.0,
+                "right_elbow": 55.0,
+                "left_leg": -17.0,
+                "left_knee": -7.0,
+                "right_leg": 17.0,
+                "right_knee": 7.0,
             }
 
         blend = self._smoothstep(p)
