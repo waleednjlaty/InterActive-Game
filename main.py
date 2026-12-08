@@ -42,6 +42,8 @@ def load_akm_sprite():
 
 
 class FallingAKM:
+    """Drop vertically onto the head, pause, then tip and settle on the floor."""
+
     def __init__(self, sprite, character):
         self.sprite = sprite
         self.x = float(character.x)
@@ -49,48 +51,65 @@ class FallingAKM:
         self.velocity_x = 0.0
         self.velocity_y = 0.0
         self.gravity = 1800.0
-        self.rotation = -12.0
-        self.angular_velocity = 0.0
+        self.rotation = 90.0
         self.hit_head = False
+        self.hit_pause = 0.0
+        self.tip_progress = 0.0
         self.landed = False
         self.impact_flash = 0.0
+
+    @staticmethod
+    def _smoothstep(value):
+        value = max(0.0, min(1.0, value))
+        return value * value * (3.0 - 2.0 * value)
 
     def update(self, dt, character):
         self.impact_flash = max(0.0, self.impact_flash - dt)
         if self.landed or not character.landed:
             return
 
-        self.velocity_y += self.gravity * dt
-        self.y += self.velocity_y * dt
-        self.x += self.velocity_x * dt
-        self.rotation += self.angular_velocity * dt
-
         if not self.hit_head:
+            self.velocity_y += self.gravity * dt
+            self.y += self.velocity_y * dt
             head_x, head_y = character.head_position()
             self.x = head_x
-            head_top = head_y - 22
-            rifle_half_height = self.sprite.get_height() / 2
-            head_contact_y = head_top - rifle_half_height + 3
 
-            if self.y >= head_contact_y:
-                self.y = head_contact_y
+            vertical_sprite = pygame.transform.rotate(self.sprite, 90.0)
+            head_top = head_y - character.HEAD_RADIUS
+            contact_y = head_top - vertical_sprite.get_height() / 2 + 2
+
+            if self.y >= contact_y:
+                self.y = contact_y
                 self.hit_head = True
-                self.velocity_y = -135.0
-                self.velocity_x = 180.0
-                # Turn the rifle toward a horizontal, side-resting position.
-                self.rotation = 0.0
-                self.angular_velocity = 0.0
+                self.velocity_y = 0.0
+                self.hit_pause = 0.0
                 self.impact_flash = 0.18
             return
 
-        # The rifle settles flat on its side, with its bottom exactly on the floor.
+        # Brief pause at the head makes the impact readable.
+        if self.hit_pause < 0.24:
+            self.hit_pause += dt
+            return
+
+        # Tip from vertical to horizontal, then make the final descent slower.
+        self.tip_progress = min(1.0, self.tip_progress + dt / 0.55)
+        eased = self._smoothstep(self.tip_progress)
+        self.rotation = 90.0 * (1.0 - eased)
+
+        self.velocity_x = 34.0 * (1.0 - eased)
+        self.x += self.velocity_x * dt
+
+        slow_gravity = 620.0
+        max_fall_speed = 175.0
+        self.velocity_y = min(max_fall_speed, self.velocity_y + slow_gravity * dt)
+        self.y += self.velocity_y * dt
+
         rotated = pygame.transform.rotate(self.sprite, self.rotation)
         floor_y = settings.GROUND_Y - rotated.get_height() / 2
         if self.y >= floor_y:
             self.y = floor_y
             self.velocity_x = 0.0
             self.velocity_y = 0.0
-            self.angular_velocity = 0.0
             self.rotation = 0.0
             self.landed = True
             self.impact_flash = 0.16
@@ -156,7 +175,6 @@ def main():
     else:
         print("Could not open a camera. Check Windows camera permissions and CAMERA_INDEX.")
 
-    # Keep every game object inside the playable area; the bottom edge is the floor.
     play_area = pygame.Rect(
         settings.BORDER_MARGIN + settings.BORDER_WIDTH,
         settings.BORDER_MARGIN + settings.BORDER_WIDTH,
@@ -177,8 +195,6 @@ def main():
         akm.update(dt, character)
 
         draw_background(screen)
-
-        # Clip character and rifle rendering at the exact inner floor boundary.
         screen.set_clip(play_area)
         character.draw(screen)
         akm.draw(screen)
