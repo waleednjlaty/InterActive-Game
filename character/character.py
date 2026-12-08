@@ -32,6 +32,7 @@ class Character:
         self.impact_time = 0.0
         self.landed_elapsed = 0.0
         self.sit_started = False
+        self.sit_progress = 0.0
         self.scratch_time = 0.0
 
         self.upright_landing_y = self.ground_y - (140 * self.SCALE)
@@ -146,16 +147,19 @@ class Character:
         """Begin the seated reaction after the rifle has finished landing."""
         if self.landed and not self.sit_started:
             self.sit_started = True
+            self.sit_progress = 0.0
             self.scratch_time = 0.0
 
     def update(self, dt):
         self.elapsed += dt
 
         if self.sit_started:
+            self.sit_progress = self._clamp(self.sit_progress + dt / 0.85)
             self.scratch_time += dt
-            # Seated torso is upright; facial features, not a sideways head
-            # rotation, establish that the character looks toward screen-left.
-            self.pose_angle = 0.0
+            blend = self._smoothstep(self.sit_progress)
+            # Rise smoothly from lying down to an upright seated torso.
+            # Facial features establish the left-facing (-X) gaze.
+            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 0.0, blend)
             self._keep_body_on_floor()
             return
 
