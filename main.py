@@ -56,6 +56,13 @@ class FallingAKM:
         if self.landed:
             self.impact_flash = max(0.0, self.impact_flash - dt)
             return
+
+        # Wait until the character has landed before dropping the rifle.
+        # Otherwise the moving head can make the target position negative,
+        # causing the rifle to be marked as landed while still off-screen.
+        if not character.landed:
+            return
+
         self.velocity_y += self.gravity * dt
         self.y += self.velocity_y * dt
         self.rotation += self.angular_velocity * dt
