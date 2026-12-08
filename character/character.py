@@ -190,9 +190,13 @@ class Character:
                 "left_elbow": -28.0 + scratch * 0.55,
                 "right_arm": 8.0,
                 "right_elbow": 18.0,
-                "left_leg": 72.0,
+                # Extend the legs along the screen X axis in opposite directions.
+                # The torso is rotated -90 degrees around Hips, so the left
+                # thigh needs a 180-degree local correction while the right
+                # thigh keeps a zero-degree correction.
+                "left_leg": 180.0,
                 "left_knee": 0.0,
-                "right_leg": 72.0,
+                "right_leg": 0.0,
                 "right_knee": 0.0,
             }
 
