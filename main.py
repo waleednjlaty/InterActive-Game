@@ -42,11 +42,15 @@ def load_akm_sprite():
 
 
 class FallingAKM:
-    """Drop vertically onto the head, pause, tip, then slide slightly right."""
+    """Drop vertically, hit the head, rebound in a rightward arc, and land."""
 
     CHARACTER_REST_DELAY = 3.0
-    FLOOR_SLIDE_DISTANCE = 28.0
-    FLOOR_SLIDE_DURATION = 0.32
+    HIT_PAUSE = 0.12
+    REBOUND_SPEED_X = 245.0
+    REBOUND_SPEED_Y = -390.0
+    ARC_GRAVITY = 980.0
+    GROUND_FRICTION_DURATION = 0.28
+    GROUND_SLIDE_DISTANCE = 18.0
 
     def __init__(self, sprite, character):
         self.sprite = sprite
@@ -58,7 +62,7 @@ class FallingAKM:
         self.rotation = 90.0
         self.hit_head = False
         self.hit_pause = 0.0
-        self.tip_progress = 0.0
+        self.arc_started = False
         self.floor_contact = False
         self.floor_slide_elapsed = 0.0
         self.floor_slide_start_x = 0.0
@@ -75,20 +79,20 @@ class FallingAKM:
         if self.landed or not character.landed:
             return
 
-        # Keep the character still for three full seconds before the rifle starts.
+        # The character remains still for three seconds before the rifle starts falling.
         if character.landed_elapsed < self.CHARACTER_REST_DELAY:
             return
 
         if self.floor_contact:
             self.floor_slide_elapsed = min(
-                self.FLOOR_SLIDE_DURATION,
+                self.GROUND_FRICTION_DURATION,
                 self.floor_slide_elapsed + dt,
             )
             progress = self._smoothstep(
-                self.floor_slide_elapsed / self.FLOOR_SLIDE_DURATION
+                self.floor_slide_elapsed / self.GROUND_FRICTION_DURATION
             )
-            self.x = self.floor_slide_start_x + self.FLOOR_SLIDE_DISTANCE * progress
-            if self.floor_slide_elapsed >= self.FLOOR_SLIDE_DURATION:
+            self.x = self.floor_slide_start_x + self.GROUND_SLIDE_DISTANCE * progress
+            if self.floor_slide_elapsed >= self.GROUND_FRICTION_DURATION:
                 self.landed = True
             return
 
@@ -110,21 +114,24 @@ class FallingAKM:
                 self.impact_flash = 0.18
             return
 
-        if self.hit_pause < 0.24:
+        # A tiny impact beat, then launch the rifle up and to the right.
+        if not self.arc_started:
             self.hit_pause += dt
+            if self.hit_pause >= self.HIT_PAUSE:
+                self.arc_started = True
+                self.velocity_x = self.REBOUND_SPEED_X
+                self.velocity_y = self.REBOUND_SPEED_Y
             return
 
-        self.tip_progress = min(1.0, self.tip_progress + dt / 0.55)
-        eased = self._smoothstep(self.tip_progress)
-        self.rotation = 90.0 * (1.0 - eased)
-
-        self.velocity_x = 34.0 * (1.0 - eased)
+        self.velocity_y += self.ARC_GRAVITY * dt
         self.x += self.velocity_x * dt
-
-        slow_gravity = 620.0
-        max_fall_speed = 175.0
-        self.velocity_y = min(max_fall_speed, self.velocity_y + slow_gravity * dt)
         self.y += self.velocity_y * dt
+
+        # Rotate smoothly as it follows the arc: vertical at impact, tilted on descent.
+        horizontal_speed = max(0.0, min(1.0, self.velocity_x / self.REBOUND_SPEED_X))
+        descent = max(0.0, min(1.0, (self.velocity_y + 120.0) / 520.0))
+        target_rotation = 90.0 - 72.0 * descent
+        self.rotation += (target_rotation - self.rotation) * min(1.0, dt * 5.0)
 
         rotated = pygame.transform.rotate(self.sprite, self.rotation)
         floor_y = settings.GROUND_Y - rotated.get_height() / 2
@@ -132,7 +139,6 @@ class FallingAKM:
             self.y = floor_y
             self.velocity_x = 0.0
             self.velocity_y = 0.0
-            self.rotation = 0.0
             self.floor_contact = True
             self.floor_slide_start_x = self.x
             self.floor_slide_elapsed = 0.0
