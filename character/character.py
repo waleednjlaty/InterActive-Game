@@ -153,8 +153,9 @@ class Character:
 
         if self.sit_started:
             self.scratch_time += dt
-            # Preserve the left-facing (-X) body orientation while scratching.
-            self.pose_angle = self.COLLAPSE_ANGLE
+            # Seated torso is upright; facial features, not a sideways head
+            # rotation, establish that the character looks toward screen-left.
+            self.pose_angle = 0.0
             self._keep_body_on_floor()
             return
 
@@ -245,21 +246,16 @@ class Character:
             # motion; the other arm balances beside the body.
             scratch = math.sin(self.scratch_time * 13.0) * 7.0
             return {
-                # Left arm reaches the left side of the head; the right arm
-                # braces the seated body. Both legs fold toward screen-left.
+                # Left hand scratches the crown; right hand supports the body.
                 "left_arm": -112.0 + scratch,
                 "left_elbow": -28.0 + scratch * 0.55,
                 "right_arm": 8.0,
                 "right_elbow": 18.0,
-                # Extend the legs along the screen X axis in opposite directions.
-                # The torso is rotated -90 degrees around Hips, so the left
-                # thigh needs a 180-degree local correction while the right
-                # thigh keeps a zero-degree correction.
-                # Both legs point toward screen-left (-X), matching the
-                # torso/head direction; knees remain fully extended.
-                "left_leg": 180.0,
+                # Both thighs extend forward toward screen-left (-X).
+                # A small mirrored spread keeps the two legs visually distinct.
+                "left_leg": 84.0,
                 "left_knee": 0.0,
-                "right_leg": 180.0,
+                "right_leg": 96.0,
                 "right_knee": 0.0,
             }
 
@@ -307,12 +303,17 @@ class Character:
             surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
         if self.sit_started:
-            # Profile nose points toward screen-left (-X).
+            # Clear left-facing profile: a protruding nose and a visible eye
+            # placed on the screen-left-facing side of the head.
             pygame.draw.line(
                 surface, self.color,
-                (head_center[0] - self.HEAD_RADIUS + 2, head_center[1] + 1),
-                (head_center[0] - self.HEAD_RADIUS - 4, head_center[1] + 3),
+                (head_center[0] - self.HEAD_RADIUS + 3, head_center[1] + 1),
+                (head_center[0] - self.HEAD_RADIUS - 5, head_center[1] + 1),
                 4,
+            )
+            pygame.draw.circle(
+                surface, (235, 235, 235),
+                (head_center[0] - 10, head_center[1] - 7), 3,
             )
 
         draw_line(points["neck"], points["hip"], 14)
