@@ -9,7 +9,7 @@ from .skeleton import Skeleton
 class Character:
     SCALE = 0.48
     HEAD_RADIUS = 22
-    COLLAPSE_DURATION = 0.62
+    COLLAPSE_DURATION = 1.05
     COLLAPSE_ANGLE = 90.0
 
     def __init__(self, x=640, ground_y=670):
@@ -26,41 +26,60 @@ class Character:
         self.collapse_progress = 0.0
         self.pose_angle = 0.0
         self.elapsed = 0.0
+        self.impact_time = 0.0
+        self.impact_bounce = 0.0
 
         self.upright_landing_y = self.ground_y - (140 * self.SCALE)
-        # The head rests on the floor after the body rolls onto its side.
-        hip_floor_y = self.ground_y - self.HEAD_RADIUS
-        self.lying_y = hip_floor_y - (340 - 350) * self.SCALE
+        self.lying_y = self.ground_y - self.HEAD_RADIUS - (340 - 350) * self.SCALE
 
     @staticmethod
-    def _smoothstep(value):
-        value = max(0.0, min(1.0, value))
+    def _clamp(value):
+        return max(0.0, min(1.0, value))
+
+    @classmethod
+    def _smoothstep(cls, value):
+        value = cls._clamp(value)
         return value * value * (3.0 - 2.0 * value)
+
+    @staticmethod
+    def _lerp(start, end, amount):
+        return start + (end - start) * amount
 
     def update(self, dt):
         self.elapsed += dt
 
         if self.landed:
+            # Very small breathing motion keeps the resting figure from looking frozen.
+            self.y = self.lying_y + math.sin(self.elapsed * 2.4) * 0.8
             return
 
         if self.collapsing:
             self.collapse_progress = min(
                 1.0, self.collapse_progress + dt / self.COLLAPSE_DURATION
             )
-            eased = self._smoothstep(self.collapse_progress)
-            self.pose_angle = self.COLLAPSE_ANGLE * eased
-            self.y = self.upright_landing_y + (
-                self.lying_y - self.upright_landing_y
-            ) * eased
+            p = self.collapse_progress
 
-            if self.collapse_progress >= 1.0:
+            # A quick body drop, a slight overshoot, then a soft settle.
+            if p < 0.72:
+                t = self._smoothstep(p / 0.72)
+                self.pose_angle = self._lerp(0.0, 101.0, t)
+                self.y = self._lerp(self.upright_landing_y, self.lying_y + 5.0, t)
+            else:
+                t = self._smoothstep((p - 0.72) / 0.28)
+                self.pose_angle = self._lerp(101.0, 90.0, t)
+                self.y = self._lerp(self.lying_y + 5.0, self.lying_y, t)
+
+            if p >= 1.0:
                 self.y = self.lying_y
                 self.pose_angle = self.COLLAPSE_ANGLE
                 self.landed = True
             return
 
-        # A slight body sway makes the descent feel less mechanical.
-        self.pose_angle = math.sin(self.elapsed * 5.2) * 3.5
+        # Airborne pose: irregular sway and acceleration rather than a rigid fall.
+        self.pose_angle = (
+            math.sin(self.elapsed * 5.2) * 3.5
+            + math.sin(self.elapsed * 8.1) * 1.2
+        )
         self.velocity_y += self.gravity * dt
         self.y += self.velocity_y * dt
 
@@ -68,9 +87,9 @@ class Character:
             self.y = self.upright_landing_y
             self.velocity_y = 0.0
             self.collapsing = True
+            self.impact_time = self.elapsed
 
     def head_position(self):
-        """Return the current world-space center of the head."""
         angle = math.radians(self.pose_angle)
         dx = 0.0
         dy = (200 - 340) * self.SCALE
@@ -82,40 +101,37 @@ class Character:
         )
 
     def _limb_angles(self):
-        """Return animated upper/lower limb offsets in degrees."""
         t = self.elapsed
-        falling_mix = 0.0
-        if self.collapsing:
-            falling_mix = self._smoothstep(self.collapse_progress)
-
-        # Arms and legs swing independently while falling.
-        swing = math.sin(t * 7.0)
-        fall_pose = {
-            "left_arm": 17.0 * swing,
-            "left_elbow": 18.0 + 9.0 * math.sin(t * 8.0 + 0.5),
-            "right_arm": -17.0 * math.sin(t * 7.0 + 0.8),
-            "right_elbow": -18.0 - 9.0 * math.sin(t * 8.0 + 1.0),
-            "left_leg": -13.0 * math.sin(t * 6.0 + 0.3),
-            "left_knee": 9.0 * math.sin(t * 7.0),
-            "right_leg": 13.0 * math.sin(t * 6.0 + 0.7),
-            "right_knee": -9.0 * math.sin(t * 7.0 + 0.8),
+        p = self.collapse_progress if self.collapsing else 0.0
+        fall = {
+            "left_arm": 17.0 * math.sin(t * 7.0),
+            "left_elbow": 24.0 + 17.0 * math.sin(t * 8.0 + 0.5),
+            "right_arm": -19.0 * math.sin(t * 7.0 + 0.8),
+            "right_elbow": -22.0 - 15.0 * math.sin(t * 8.0 + 1.0),
+            "left_leg": -16.0 * math.sin(t * 6.0 + 0.3),
+            "left_knee": 13.0 * math.sin(t * 7.0),
+            "right_leg": 16.0 * math.sin(t * 6.0 + 0.7),
+            "right_knee": -13.0 * math.sin(t * 7.0 + 0.8),
         }
 
-        # Relaxed, slightly bent limbs once the figure is lying down.
-        rest_pose = {
-            "left_arm": 24.0,
-            "left_elbow": 48.0,
-            "right_arm": -27.0,
-            "right_elbow": -52.0,
-            "left_leg": -10.0,
-            "left_knee": 18.0,
-            "right_leg": 12.0,
-            "right_knee": -16.0,
+        # Reflexive flail during the fall onto the floor, then loose asymmetric limbs.
+        lying = {
+            "left_arm": 48.0 + 9.0 * math.sin(t * 5.0),
+            "left_elbow": 68.0 + 8.0 * math.sin(t * 6.0 + 0.4),
+            "right_arm": -36.0 + 7.0 * math.sin(t * 4.7 + 1.0),
+            "right_elbow": -72.0 + 9.0 * math.sin(t * 5.5),
+            "left_leg": -24.0 + 5.0 * math.sin(t * 4.2),
+            "left_knee": 31.0 + 7.0 * math.sin(t * 5.0 + 0.8),
+            "right_leg": 19.0 + 4.0 * math.sin(t * 4.5 + 0.6),
+            "right_knee": -25.0 + 6.0 * math.sin(t * 4.8),
         }
 
+        blend = self._smoothstep(p)
+        if self.landed:
+            blend = 1.0
         return {
-            key: fall_pose[key] + (rest_pose[key] - fall_pose[key]) * falling_mix
-            for key in fall_pose
+            key: self._lerp(fall[key], lying[key], blend)
+            for key in fall
         }
 
     def draw(self, surface):
@@ -147,74 +163,50 @@ class Character:
             )
 
         pose = self._limb_angles()
-
-        # Torso and head follow the main body motion.
         head = world_point("head")
         neck = world_point("neck")
         hip = world_point("hip")
         left_shoulder = world_point("left_shoulder")
         right_shoulder = world_point("right_shoulder")
 
-        # Each arm is animated around its own shoulder and elbow.
-        left_elbow = rotate_around(
-            world_point("left_elbow"), left_shoulder, pose["left_arm"]
-        )
+        left_elbow = rotate_around(world_point("left_elbow"), left_shoulder, pose["left_arm"])
         left_hand = rotate_around(
             rotate_around(world_point("left_hand"), left_shoulder, pose["left_arm"]),
-            left_elbow,
-            pose["left_elbow"],
+            left_elbow, pose["left_elbow"],
         )
-        right_elbow = rotate_around(
-            world_point("right_elbow"), right_shoulder, pose["right_arm"]
-        )
+        right_elbow = rotate_around(world_point("right_elbow"), right_shoulder, pose["right_arm"])
         right_hand = rotate_around(
             rotate_around(world_point("right_hand"), right_shoulder, pose["right_arm"]),
-            right_elbow,
-            pose["right_elbow"],
+            right_elbow, pose["right_elbow"],
         )
 
-        # Legs swing independently from the pelvis, with separate knee bends.
-        left_knee = rotate_around(
-            world_point("left_knee"), hip, pose["left_leg"]
-        )
+        left_knee = rotate_around(world_point("left_knee"), hip, pose["left_leg"])
         left_foot = rotate_around(
             rotate_around(world_point("left_foot"), hip, pose["left_leg"]),
-            left_knee,
-            pose["left_knee"],
+            left_knee, pose["left_knee"],
         )
-        right_knee = rotate_around(
-            world_point("right_knee"), hip, pose["right_leg"]
-        )
+        right_knee = rotate_around(world_point("right_knee"), hip, pose["right_leg"])
         right_foot = rotate_around(
             rotate_around(world_point("right_foot"), hip, pose["right_leg"]),
-            right_knee,
-            pose["right_knee"],
+            right_knee, pose["right_knee"],
         )
 
         def draw_line(start, end, width):
-            """Draw a smooth vector-like stroke with fully rounded caps."""
             start_px = (round(start[0]), round(start[1]))
             end_px = (round(end[0]), round(end[1]))
             radius = max(1, width // 2)
-
             pygame.draw.line(surface, self.color, start_px, end_px, width)
-
-            # Rounded caps remove the square, cut-off look from line segments.
             pygame.draw.circle(surface, self.color, start_px, radius)
             pygame.draw.circle(surface, self.color, end_px, radius)
-
-            # Antialiased outer edges keep the vector strokes visually smooth.
             pygame.gfxdraw.aacircle(surface, start_px[0], start_px[1], radius, self.color)
             pygame.gfxdraw.aacircle(surface, end_px[0], end_px[1], radius, self.color)
 
         head_center = (round(head[0]), round(head[1]))
         pygame.gfxdraw.filled_circle(
-            surface, head_center[0], head_center[1],
-            self.HEAD_RADIUS, self.color
+            surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
         pygame.gfxdraw.aacircle(
-            surface, head_center[0], head_center[1],
-            self.HEAD_RADIUS, self.color
+            surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
         draw_line(neck, hip, 14)
         draw_line(neck, left_shoulder, 12)
