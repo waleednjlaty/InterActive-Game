@@ -1,4 +1,4 @@
-"""Smooth silhouette stickman with no visible joint markers."""
+"""A compact, bold stickman; limbs have no separate joint dots."""
 import pygame
 from .skeleton import Skeleton
 
@@ -6,12 +6,8 @@ from .skeleton import Skeleton
 class Character:
     SCALE = 0.48
     HEAD_RADIUS = 22
-    BODY_WIDTH = 14
-    ARM_WIDTH = 12
-    LEG_WIDTH = 14
-    AA_SCALE = 3
 
-    def __init__(self, x=640, ground_y=663):
+    def __init__(self, x=640, ground_y=670):
         self.skeleton = Skeleton()
         self.color = (0, 0, 0)
         self.x = float(x)
@@ -28,10 +24,8 @@ class Character:
         self.velocity_y += self.gravity * dt
         self.y += self.velocity_y * dt
 
-        # Align the bottom of the feet (including stroke thickness) with the
-        # inner/top edge of the frame's bottom border.
-        foot_radius = self.LEG_WIDTH / 2
-        landing_y = self.ground_y - (140 * self.SCALE) - foot_radius
+        # Keep the same landing position as the previous character version.
+        landing_y = self.ground_y - (140 * self.SCALE)
         if self.y >= landing_y:
             self.y = landing_y
             self.velocity_y = 0.0
@@ -40,37 +34,29 @@ class Character:
     def draw(self, surface):
         joints = self.skeleton.joints
         scale = self.SCALE
-        aa = self.AA_SCALE
-        figure = pygame.Surface((120 * aa, 170 * aa), pygame.SRCALPHA)
+        offset_x = self.x - 640
+        offset_y = self.y - 350
 
         def point(name):
             x, y = joints[name]
-            px = 60 + (x - 640) * scale
-            py = 85 + (y - 350) * scale
-            return (round(px * aa), round(py * aa))
-
-        def path(names, width):
-            # One continuous polyline per limb: no separate joint dots.
-            pygame.draw.lines(
-                figure, self.color, False,
-                [point(name) for name in names],
-                max(1, round(width * aa))
+            return (
+                round(640 + (x - 640) * scale + offset_x),
+                round(350 + (y - 350) * scale + offset_y),
             )
 
-        pygame.draw.circle(
-            figure, self.color, point("head"),
-            round(self.HEAD_RADIUS * aa)
-        )
+        def line(start, end, width):
+            # Draw the limbs only; do not add endpoint/joint circles.
+            pygame.draw.line(surface, self.color, start, end, width)
 
-        path(["neck", "hip"], self.BODY_WIDTH)
-        path(["neck", "left_shoulder", "left_elbow", "left_hand"], self.ARM_WIDTH)
-        path(["neck", "right_shoulder", "right_elbow", "right_hand"], self.ARM_WIDTH)
-        path(["hip", "left_knee", "left_foot"], self.LEG_WIDTH)
-        path(["hip", "right_knee", "right_foot"], self.LEG_WIDTH)
-
-        # Supersampling smooths the silhouette edges when reduced to game size.
-        smooth_figure = pygame.transform.smoothscale(figure, (120, 170))
-        surface.blit(
-            smooth_figure,
-            (round(self.x - 60), round(self.y - 85))
-        )
+        pygame.draw.circle(surface, self.color, point("head"), self.HEAD_RADIUS)
+        line(point("neck"), point("hip"), 14)
+        line(point("neck"), point("left_shoulder"), 12)
+        line(point("neck"), point("right_shoulder"), 12)
+        line(point("left_shoulder"), point("left_elbow"), 12)
+        line(point("left_elbow"), point("left_hand"), 12)
+        line(point("right_shoulder"), point("right_elbow"), 12)
+        line(point("right_elbow"), point("right_hand"), 12)
+        line(point("hip"), point("left_knee"), 14)
+        line(point("left_knee"), point("left_foot"), 14)
+        line(point("hip"), point("right_knee"), 14)
+        line(point("right_knee"), point("right_foot"), 14)
