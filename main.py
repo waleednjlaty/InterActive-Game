@@ -42,7 +42,7 @@ def load_akm_sprite():
 
 
 class FallingAKM:
-    """Drop vertically, hit the head, rebound in a rightward arc, and land."""
+    """Drop vertically, hit the head, rebound in a rightward arc, and land horizontally."""
 
     CHARACTER_REST_DELAY = 3.0
     REBOUND_SPEED_X = 245.0
@@ -124,7 +124,10 @@ class FallingAKM:
         rotated = pygame.transform.rotate(self.sprite, self.rotation)
         floor_y = settings.GROUND_Y - rotated.get_height() / 2
         if self.y >= floor_y:
-            self.y = floor_y
+            # Snap to exactly 0 degrees and recalculate the floor position for horizontal width/height.
+            self.rotation = 0.0
+            horizontal_sprite = pygame.transform.rotate(self.sprite, self.rotation)
+            self.y = settings.GROUND_Y - horizontal_sprite.get_height() / 2
             self.velocity_x = 0.0
             self.velocity_y = 0.0
             self.floor_contact = True
