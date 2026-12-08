@@ -1,13 +1,14 @@
 # Interactive 2D
 
-Procedural stick-figure interaction demo using Python and Pygame. Includes scripted character states, a stylized prop, bouncing ball, comic effects, keyboard/mouse interaction, and optional webcam hand/face tracking.
+The current stage contains only:
+- A grey background with a black frame.
+- One stick figure falling from above and stopping on the ground.
+- A live webcam preview that opens automatically when the program starts.
 
-## Requirements
-- Python 3.12 recommended
-- Pygame 2.6.1+
-- Optional webcam interaction: OpenCV and MediaPipe
+There is no ball, weapon, shooting, hand control, face tracking, or other interaction in this stage.
 
-## Windows PowerShell setup
+## Windows setup
+
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -16,34 +17,4 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Minimal install without webcam features:
-```powershell
-python -m pip install pygame
-python main.py
-```
-
-## Controls
-- `ESC`: quit
-- `R`: restart
-- `C`: toggle webcam (requires OpenCV, MediaPipe and a working camera)
-- `F`: trigger the comic face-event reaction for testing
-- `SPACE` or left click after guarding: draw a harmless visual light streak
-- Mouse drag before guarding: move the ball
-
-## Sequence
-1. Stick figure falls into the scene and becomes dizzy.
-2. A stylized cartoon prop drops nearby.
-3. Stars orbit the character's head.
-4. Character moves into a pickup/guard pose.
-5. The ball bounces and can be moved by hand tracking or mouse input.
-6. Face detection triggers a comic screen crack and smoke puff; press F to test without a camera.
-
-All weapon-like visuals are non-realistic props and effects. No real-world weapon operation or targeting is implemented.
-
-## Tests
-```powershell
-python -m pip install pytest
-python -m pytest -q
-```
-
-Do not commit `.venv/`, `__pycache__/`, local camera recordings, or machine-specific files. See `.gitignore`.
+Press `ESC` to close the program. The webcam preview requires camera permission in Windows. If the wrong camera is selected, change `CAMERA_INDEX` in `config/settings.py`.
