@@ -1,23 +1,12 @@
-# Python
 __pycache__/
 *.py[cod]
-*$py.class
-.Python
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Virtual environments (never commit these)
 .venv/
 venv/
 env/
-
-# IDE / OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Runtime artifacts
 *.log
 *.tmp

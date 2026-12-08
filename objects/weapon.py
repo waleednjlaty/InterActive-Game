@@ -1,61 +1,53 @@
-
+"""Stylized fictional prop for the character animation."""
 import pygame
-import math
-
 
 class Weapon:
-
-    def __init__(self):
-        self.x = 640
-        self.y = -100
-
-        self.velocity_y = 0
-        self.gravity = 1800
-
-        self.rotation = 0
+    def __init__(self, x=640, y=-80):
+        self.position = pygame.Vector2(x, y)
+        self.velocity = pygame.Vector2()
+        self.gravity = 1900.0
+        self.rotation = -22.0
+        self.angular_velocity = 0.0
         self.falling = True
+        self.held = False
         self.visible = True
+        self.hit = False
+
+    @property
+    def x(self): return self.position.x
+
+    @property
+    def y(self): return self.position.y
 
     def update(self, dt, character):
-        if not self.visible:
-            return
-
+        if not self.visible or self.held: return
         if self.falling:
-            self.velocity_y += self.gravity * dt
-            self.y += self.velocity_y * dt
-
-            if self.y >= character.y - 85:
-                self.y = character.y - 85
-                self.velocity_y = -180
+            self.velocity.y += self.gravity * dt
+            self.position += self.velocity * dt
+            self.rotation += self.angular_velocity * dt
+            impact_y = character.y - 245
+            if self.position.y >= impact_y:
+                self.position.y = impact_y
+                self.velocity.y = 0
+                self.angular_velocity = 0
                 self.falling = False
+                self.hit = True
+                character.change_state("stunned")
 
-    def draw(self, screen):
-        if not self.visible:
-            return
+    def attach_to_character(self, character):
+        self.held = True
+        self.falling = False
+        self.position.update(character.x + 24, character.y - 62)
+        self.rotation = -4
 
-        weapon_surface = pygame.Surface((130, 45), pygame.SRCALPHA)
-
-        # جسم السلاح
-        pygame.draw.rect(weapon_surface, (35, 35, 35), (15, 13, 75, 12))
-
-        # المخزن
-        pygame.draw.polygon(
-            weapon_surface,
-            (20, 20, 20),
-            [(55, 25), (75, 25), (85, 42), (65, 42)]
-        )
-
-        # المقبض
-        pygame.draw.polygon(
-            weapon_surface,
-            (20, 20, 20),
-            [(25, 25), (42, 25), (38, 40), (22, 40)]
-        )
-
-        # السبطانة
-        pygame.draw.rect(weapon_surface, (15, 15, 15), (88, 16, 35, 5))
-
-        rotated = pygame.transform.rotate(weapon_surface, self.rotation)
-
-        rect = rotated.get_rect(center=(self.x, self.y))
-        screen.blit(rotated, rect)
+    def draw(self, surface):
+        if not self.visible: return
+        canvas = pygame.Surface((150, 58), pygame.SRCALPHA)
+        dark = (32, 32, 32)
+        pygame.draw.rect(canvas, dark, (18, 19, 88, 14), border_radius=5)
+        pygame.draw.rect(canvas, (65, 65, 65), (95, 23, 39, 6))
+        pygame.draw.polygon(canvas, dark, [(58,31),(78,31),(87,53),(68,53)])
+        pygame.draw.polygon(canvas, (50,50,50), [(26,31),(46,31),(42,51),(23,46)])
+        pygame.draw.circle(canvas, (105,105,105), (32,25), 3)
+        rotated = pygame.transform.rotate(canvas, self.rotation)
+        surface.blit(rotated, rotated.get_rect(center=(round(self.x), round(self.y))))

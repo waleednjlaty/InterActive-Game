@@ -1,35 +1,27 @@
-
-import pygame
+"""Cartoon dizziness stars."""
 import math
-
+import pygame
 
 class Stars:
-
     def __init__(self):
-        self.angle = 0
+        self.angle = 0.0
         self.active = False
-        self.radius = 38
+        self.radius = 38.0
 
     def update(self, dt):
         if self.active:
-            self.angle += 180 * dt
+            self.angle = (self.angle + 210 * dt) % 360
 
-    def draw(self, screen, character):
-        if not self.active:
-            return
-
-        center_x = character.x
-        center_y = character.y - 95
-
-        for i in range(3):
-            angle = math.radians(self.angle + i * 120)
-
-            x = center_x + math.cos(angle) * self.radius
-            y = center_y + math.sin(angle) * 12
-
-            pygame.draw.circle(
-                screen,
-                (255, 190, 0),
-                (int(x), int(y)),
-                5
-            )
+    def draw(self, surface, character):
+        if not self.active: return
+        cx, cy = character.x, character.y - 285
+        for index in range(3):
+            angle = math.radians(self.angle + index * 120)
+            x, y = cx + math.cos(angle)*self.radius, cy + math.sin(angle)*13
+            points = []
+            for point in range(10):
+                radius = 9 if point % 2 == 0 else 4
+                a = math.radians(point*36 - 90)
+                points.append((round(x+math.cos(a)*radius), round(y+math.sin(a)*radius)))
+            pygame.draw.polygon(surface, (255,190,0), points)
+            pygame.draw.polygon(surface, (40,35,20), points, 1)
