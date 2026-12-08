@@ -2,6 +2,7 @@
 import math
 
 import pygame
+import pygame.gfxdraw
 from .skeleton import Skeleton
 
 
@@ -191,17 +192,29 @@ class Character:
         )
 
         def draw_line(start, end, width):
-            pygame.draw.line(
-                surface, self.color,
-                (round(start[0]), round(start[1])),
-                (round(end[0]), round(end[1])),
-                width,
-            )
+            """Draw a smooth vector-like stroke with fully rounded caps."""
+            start_px = (round(start[0]), round(start[1]))
+            end_px = (round(end[0]), round(end[1]))
+            radius = max(1, width // 2)
 
-        pygame.draw.circle(
-            surface, self.color,
-            (round(head[0]), round(head[1])),
-            self.HEAD_RADIUS,
+            pygame.draw.line(surface, self.color, start_px, end_px, width)
+
+            # Rounded caps remove the square, cut-off look from line segments.
+            pygame.draw.circle(surface, self.color, start_px, radius)
+            pygame.draw.circle(surface, self.color, end_px, radius)
+
+            # Antialiased outer edges keep the vector strokes visually smooth.
+            pygame.gfxdraw.aacircle(surface, start_px[0], start_px[1], radius, self.color)
+            pygame.gfxdraw.aacircle(surface, end_px[0], end_px[1], radius, self.color)
+
+        head_center = (round(head[0]), round(head[1]))
+        pygame.gfxdraw.filled_circle(
+            surface, head_center[0], head_center[1],
+            self.HEAD_RADIUS, self.color
+        )
+        pygame.gfxdraw.aacircle(
+            surface, head_center[0], head_center[1],
+            self.HEAD_RADIUS, self.color
         )
         draw_line(neck, hip, 14)
         draw_line(neck, left_shoulder, 12)
