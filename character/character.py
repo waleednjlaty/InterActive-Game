@@ -59,6 +59,18 @@ class Character:
             self.velocity_y = 0.0
             self.collapsing = True
 
+    def head_position(self):
+        """Return the current world-space center of the head."""
+        angle = math.radians(self.pose_angle)
+        dx = 0.0
+        dy = (200 - 340) * self.SCALE
+        pivot_x = self.x
+        pivot_y = self.y + (340 - 350) * self.SCALE
+        return (
+            pivot_x + dx * math.cos(angle) - dy * math.sin(angle),
+            pivot_y + dx * math.sin(angle) + dy * math.cos(angle),
+        )
+
     def draw(self, surface):
         joints = self.skeleton.joints
         scale = self.SCALE
