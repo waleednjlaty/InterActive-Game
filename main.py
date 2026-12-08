@@ -42,7 +42,11 @@ def load_akm_sprite():
 
 
 class FallingAKM:
-    """Drop vertically onto the head, pause, then tip and settle on the floor."""
+    """Drop vertically onto the head, pause, tip, then slide slightly right."""
+
+    CHARACTER_REST_DELAY = 3.0
+    FLOOR_SLIDE_DISTANCE = 28.0
+    FLOOR_SLIDE_DURATION = 0.32
 
     def __init__(self, sprite, character):
         self.sprite = sprite
@@ -55,6 +59,9 @@ class FallingAKM:
         self.hit_head = False
         self.hit_pause = 0.0
         self.tip_progress = 0.0
+        self.floor_contact = False
+        self.floor_slide_elapsed = 0.0
+        self.floor_slide_start_x = 0.0
         self.landed = False
         self.impact_flash = 0.0
 
@@ -66,6 +73,23 @@ class FallingAKM:
     def update(self, dt, character):
         self.impact_flash = max(0.0, self.impact_flash - dt)
         if self.landed or not character.landed:
+            return
+
+        # Keep the character still for three full seconds before the rifle starts.
+        if character.landed_elapsed < self.CHARACTER_REST_DELAY:
+            return
+
+        if self.floor_contact:
+            self.floor_slide_elapsed = min(
+                self.FLOOR_SLIDE_DURATION,
+                self.floor_slide_elapsed + dt,
+            )
+            progress = self._smoothstep(
+                self.floor_slide_elapsed / self.FLOOR_SLIDE_DURATION
+            )
+            self.x = self.floor_slide_start_x + self.FLOOR_SLIDE_DISTANCE * progress
+            if self.floor_slide_elapsed >= self.FLOOR_SLIDE_DURATION:
+                self.landed = True
             return
 
         if not self.hit_head:
@@ -86,12 +110,10 @@ class FallingAKM:
                 self.impact_flash = 0.18
             return
 
-        # Brief pause at the head makes the impact readable.
         if self.hit_pause < 0.24:
             self.hit_pause += dt
             return
 
-        # Tip from vertical to horizontal, then make the final descent slower.
         self.tip_progress = min(1.0, self.tip_progress + dt / 0.55)
         eased = self._smoothstep(self.tip_progress)
         self.rotation = 90.0 * (1.0 - eased)
@@ -111,7 +133,9 @@ class FallingAKM:
             self.velocity_x = 0.0
             self.velocity_y = 0.0
             self.rotation = 0.0
-            self.landed = True
+            self.floor_contact = True
+            self.floor_slide_start_x = self.x
+            self.floor_slide_elapsed = 0.0
             self.impact_flash = 0.16
 
     def draw(self, surface):
