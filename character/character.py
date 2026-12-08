@@ -78,7 +78,7 @@ class Character:
             # Treat the torso as a falling rigid body. Gravity creates torque;
             # angular damping absorbs energy as the body settles on the floor.
             angle = math.radians(self.pose_angle)
-            lever_length = 0.19
+            lever_length = 70.0
             gravity_torque = (self.gravity / lever_length) * math.sin(angle)
             self.angular_acceleration = gravity_torque - 2.8 * self.angular_velocity
             self.angular_velocity += self.angular_acceleration * dt
