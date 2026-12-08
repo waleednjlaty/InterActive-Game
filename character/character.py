@@ -52,22 +52,96 @@ class Character:
     def _lerp(start, end, amount):
         return start + (end - start) * amount
 
-    def _lowest_local_y(self, angle_degrees):
-        angle = math.radians(angle_degrees)
+    def _body_angle(self):
+        """Map positive pose angles to a left-facing (-X) body in screen space."""
+        return math.radians(-self.pose_angle)
+
+    def _pose_points(self):
+        """Return every rendered joint relative to the Hips pivot."""
+        joints = self.skeleton.joints
+        scale = self.SCALE
+        angle = self._body_angle()
         cosine = math.cos(angle)
         sine = math.sin(angle)
-        lowest = float("-inf")
-        for px, py in self.skeleton.joints.values():
-            dx = (px - 640) * self.SCALE
-            dy = (py - 340) * self.SCALE
-            rotated_y = dx * sine + dy * cosine
-            lowest = max(lowest, rotated_y)
-        return lowest
+
+        def world_point(name):
+            source_x, source_y = joints[name]
+            dx = (source_x - 640) * scale
+            dy = (source_y - 340) * scale
+            return (
+                dx * cosine - dy * sine,
+                dx * sine + dy * cosine,
+            )
+
+        def rotate_around(point, pivot, degrees):
+            rotation = math.radians(degrees)
+            dx = point[0] - pivot[0]
+            dy = point[1] - pivot[1]
+            return (
+                pivot[0] + dx * math.cos(rotation) - dy * math.sin(rotation),
+                pivot[1] + dx * math.sin(rotation) + dy * math.cos(rotation),
+            )
+
+        pose = self._limb_angles()
+        points = {name: world_point(name) for name in joints}
+        left_shoulder = points["left_shoulder"]
+        right_shoulder = points["right_shoulder"]
+        hip = points["hip"]
+
+        points["left_elbow"] = rotate_around(
+            points["left_elbow"], left_shoulder, pose["left_arm"]
+        )
+        points["left_hand"] = rotate_around(
+            rotate_around(world_point("left_hand"), left_shoulder, pose["left_arm"]),
+            points["left_elbow"], pose["left_elbow"],
+        )
+        points["right_elbow"] = rotate_around(
+            points["right_elbow"], right_shoulder, pose["right_arm"]
+        )
+        points["right_hand"] = rotate_around(
+            rotate_around(world_point("right_hand"), right_shoulder, pose["right_arm"]),
+            points["right_elbow"], pose["right_elbow"],
+        )
+
+        points["left_knee"] = rotate_around(
+            points["left_knee"], hip, pose["left_leg"]
+        )
+        points["left_foot"] = rotate_around(
+            rotate_around(world_point("left_foot"), hip, pose["left_leg"]),
+            points["left_knee"], pose["left_knee"],
+        )
+        points["right_knee"] = rotate_around(
+            points["right_knee"], hip, pose["right_leg"]
+        )
+        points["right_foot"] = rotate_around(
+            rotate_around(world_point("right_foot"), hip, pose["right_leg"]),
+            points["right_knee"], pose["right_knee"],
+        )
+        return points
+
+    def _lowest_local_y(self):
+        """Lowest rendered extent below Hips, including head and line thickness."""
+        points = self._pose_points()
+        extents = [
+            points["head"][1] + self.HEAD_RADIUS,
+            points["neck"][1] + 7,
+            points["hip"][1] + 7,
+            points["left_shoulder"][1] + 6,
+            points["right_shoulder"][1] + 6,
+            points["left_elbow"][1] + 6,
+            points["left_hand"][1] + 6,
+            points["right_elbow"][1] + 6,
+            points["right_hand"][1] + 6,
+            points["left_knee"][1] + 7,
+            points["left_foot"][1] + 7,
+            points["right_knee"][1] + 7,
+            points["right_foot"][1] + 7,
+        ]
+        return max(extents)
 
     def _keep_body_on_floor(self):
-        # The hip is the body's rotation pivot. Move that pivot only as much as
-        # needed to keep the lowest joint touching the floor during the fall.
-        pivot_y = self.ground_y - self._lowest_local_y(self.pose_angle)
+        # Keep the actual lowest rendered part exactly on the floor.
+        pivot_y = self.ground_y - self._lowest_local_y()
         self.y = pivot_y + (350 - 340) * self.SCALE
 
     def start_sit_scratch(self):
@@ -87,13 +161,14 @@ class Character:
             blend = self._smoothstep(self.sit_progress)
             # Rotate the torso in the screen's XY plane only. Keep the hip
             # pivot at its exact landing coordinate throughout the sit-up.
+            # Keep the same left-facing (-X) orientation through the sit reaction.
             self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 90.0, blend)
-            self.y = self.sit_anchor_y
+            self._keep_body_on_floor()
             return
 
         if self.landed:
             self.landed_elapsed += dt
-            self.y = self.lying_y
+            self._keep_body_on_floor()
             return
 
         if self.collapsing:
@@ -118,8 +193,8 @@ class Character:
             if self.pose_angle >= 88.0 and abs(self.angular_velocity) < 0.22:
                 self.pose_angle = self.COLLAPSE_ANGLE
                 self.angular_velocity = 0.0
-                self.y = self.lying_y
                 self.landed = True
+                self._keep_body_on_floor()
                 self.landed_elapsed = 0.0
             return
 
@@ -139,15 +214,9 @@ class Character:
             self.impact_time = self.elapsed
 
     def head_position(self):
-        angle = math.radians(-self.pose_angle if self.sit_started else self.pose_angle)
-        dx = 0.0
-        dy = (200 - 340) * self.SCALE
-        pivot_x = self.x
+        head_x, head_y = self._pose_points()["head"]
         pivot_y = self.y + (340 - 350) * self.SCALE
-        return (
-            pivot_x + dx * math.cos(angle) - dy * math.sin(angle),
-            pivot_y + dx * math.sin(angle) + dy * math.cos(angle),
-        )
+        return self.x + head_x, pivot_y + head_y
 
     def _limb_angles(self):
         t = self.elapsed
@@ -221,64 +290,12 @@ class Character:
         }
 
     def draw(self, surface):
-        joints = self.skeleton.joints
-        scale = self.SCALE
-        # In the seated pose, positive 90 degrees is defined as the body extending
-        # toward screen-left (-X). Pygame's screen Y axis points downward, so
-        # invert the transform sign for this pose only.
-        body_angle = math.radians(-self.pose_angle if self.sit_started else self.pose_angle)
-        cos_body = math.cos(body_angle)
-        sin_body = math.sin(body_angle)
-
-        pivot_x = self.x
-        pivot_y = self.y + (340 - 350) * scale
-
-        def world_point(name):
-            source_x, source_y = joints[name]
-            dx = (source_x - 640) * scale
-            dy = (source_y - 340) * scale
-            return (
-                pivot_x + dx * cos_body - dy * sin_body,
-                pivot_y + dx * sin_body + dy * cos_body,
-            )
-
-        def rotate_around(point, pivot, degrees):
-            angle = math.radians(degrees)
-            dx = point[0] - pivot[0]
-            dy = point[1] - pivot[1]
-            return (
-                pivot[0] + dx * math.cos(angle) - dy * math.sin(angle),
-                pivot[1] + dx * math.sin(angle) + dy * math.cos(angle),
-            )
-
-        pose = self._limb_angles()
-        head = world_point("head")
-        neck = world_point("neck")
-        hip = world_point("hip")
-        left_shoulder = world_point("left_shoulder")
-        right_shoulder = world_point("right_shoulder")
-
-        left_elbow = rotate_around(world_point("left_elbow"), left_shoulder, pose["left_arm"])
-        left_hand = rotate_around(
-            rotate_around(world_point("left_hand"), left_shoulder, pose["left_arm"]),
-            left_elbow, pose["left_elbow"],
-        )
-        right_elbow = rotate_around(world_point("right_elbow"), right_shoulder, pose["right_arm"])
-        right_hand = rotate_around(
-            rotate_around(world_point("right_hand"), right_shoulder, pose["right_arm"]),
-            right_elbow, pose["right_elbow"],
-        )
-
-        left_knee = rotate_around(world_point("left_knee"), hip, pose["left_leg"])
-        left_foot = rotate_around(
-            rotate_around(world_point("left_foot"), hip, pose["left_leg"]),
-            left_knee, pose["left_knee"],
-        )
-        right_knee = rotate_around(world_point("right_knee"), hip, pose["right_leg"])
-        right_foot = rotate_around(
-            rotate_around(world_point("right_foot"), hip, pose["right_leg"]),
-            right_knee, pose["right_knee"],
-        )
+        pivot_y = self.y + (340 - 350) * self.SCALE
+        local = self._pose_points()
+        points = {
+            name: (self.x + point[0], pivot_y + point[1])
+            for name, point in local.items()
+        }
 
         def draw_line(start, end, width):
             start_px = (round(start[0]), round(start[1]))
@@ -290,7 +307,7 @@ class Character:
             pygame.gfxdraw.aacircle(surface, start_px[0], start_px[1], radius, self.color)
             pygame.gfxdraw.aacircle(surface, end_px[0], end_px[1], radius, self.color)
 
-        head_center = (round(head[0]), round(head[1]))
+        head_center = (round(points["head"][0]), round(points["head"][1]))
         pygame.gfxdraw.filled_circle(
             surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
@@ -298,8 +315,7 @@ class Character:
             surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
         if self.sit_started:
-            # A small profile nose points toward X- (screen-left); no Z-axis
-            # depth or rotation is used in this 2D pose.
+            # Profile nose points toward screen-left (-X).
             pygame.draw.line(
                 surface, self.color,
                 (head_center[0] - self.HEAD_RADIUS + 2, head_center[1] + 1),
@@ -307,14 +323,14 @@ class Character:
                 4,
             )
 
-        draw_line(neck, hip, 14)
-        draw_line(neck, left_shoulder, 12)
-        draw_line(neck, right_shoulder, 12)
-        draw_line(left_shoulder, left_elbow, 12)
-        draw_line(left_elbow, left_hand, 12)
-        draw_line(right_shoulder, right_elbow, 12)
-        draw_line(right_elbow, right_hand, 12)
-        draw_line(hip, left_knee, 14)
-        draw_line(left_knee, left_foot, 14)
-        draw_line(hip, right_knee, 14)
-        draw_line(right_knee, right_foot, 14)
+        draw_line(points["neck"], points["hip"], 14)
+        draw_line(points["neck"], points["left_shoulder"], 12)
+        draw_line(points["neck"], points["right_shoulder"], 12)
+        draw_line(points["left_shoulder"], points["left_elbow"], 12)
+        draw_line(points["left_elbow"], points["left_hand"], 12)
+        draw_line(points["right_shoulder"], points["right_elbow"], 12)
+        draw_line(points["right_elbow"], points["right_hand"], 12)
+        draw_line(points["hip"], points["left_knee"], 14)
+        draw_line(points["left_knee"], points["left_foot"], 14)
+        draw_line(points["hip"], points["right_knee"], 14)
+        draw_line(points["right_knee"], points["right_foot"], 14)
