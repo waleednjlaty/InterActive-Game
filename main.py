@@ -210,6 +210,8 @@ def main():
 
         character.update(dt)
         akm.update(dt, character)
+        if akm.landed:
+            character.start_sit_scratch()
 
         draw_background(screen)
         screen.set_clip(play_area)
