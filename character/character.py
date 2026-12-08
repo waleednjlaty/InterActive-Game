@@ -87,7 +87,7 @@ class Character:
             blend = self._smoothstep(self.sit_progress)
             # Rotate the torso in the screen's XY plane only. Keep the hip
             # pivot at its exact landing coordinate throughout the sit-up.
-            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 0.0, blend)
+            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, -90.0, blend)
             self.y = self.sit_anchor_y
             return
 
@@ -190,10 +190,10 @@ class Character:
                 "left_elbow": -28.0 + scratch * 0.55,
                 "right_arm": 8.0,
                 "right_elbow": 18.0,
-                "left_leg": 72.0,
-                "left_knee": -88.0,
-                "right_leg": 72.0,
-                "right_knee": -88.0,
+                "left_leg": 0.0,
+                "left_knee": 0.0,
+                "right_leg": 0.0,
+                "right_knee": 28.0,
             }
 
         if self.landed:
