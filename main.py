@@ -71,11 +71,6 @@ def main():
         character.update(dt)
 
         draw_background(screen)
-        pygame.draw.line(
-            screen, (35, 35, 35),
-            (settings.BORDER_MARGIN, settings.GROUND_Y),
-            (settings.WIDTH - settings.BORDER_MARGIN, settings.GROUND_Y), 3
-        )
         character.draw(screen)
         draw_camera_preview(screen, camera, font)
 
