@@ -87,7 +87,7 @@ class Character:
             blend = self._smoothstep(self.sit_progress)
             # Rotate the torso in the screen's XY plane only. Keep the hip
             # pivot at its exact landing coordinate throughout the sit-up.
-            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, -90.0, blend)
+            self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 90.0, blend)
             self.y = self.sit_anchor_y
             return
 
@@ -139,7 +139,7 @@ class Character:
             self.impact_time = self.elapsed
 
     def head_position(self):
-        angle = math.radians(self.pose_angle)
+        angle = math.radians(-self.pose_angle if self.sit_started else self.pose_angle)
         dx = 0.0
         dy = (200 - 340) * self.SCALE
         pivot_x = self.x
@@ -194,7 +194,7 @@ class Character:
                 # The torso is rotated -90 degrees around Hips, so the left
                 # thigh needs a 180-degree local correction while the right
                 # thigh keeps a zero-degree correction.
-                "left_leg": 180.0,
+                "left_leg": 0.0,
                 "left_knee": 0.0,
                 "right_leg": 0.0,
                 "right_knee": 0.0,
@@ -221,7 +221,10 @@ class Character:
     def draw(self, surface):
         joints = self.skeleton.joints
         scale = self.SCALE
-        body_angle = math.radians(self.pose_angle)
+        # In the seated pose, positive 90 degrees is defined as the body extending
+        # toward screen-left (-X). Pygame's screen Y axis points downward, so
+        # invert the transform sign for this pose only.
+        body_angle = math.radians(-self.pose_angle if self.sit_started else self.pose_angle)
         cos_body = math.cos(body_angle)
         sin_body = math.sin(body_angle)
 
