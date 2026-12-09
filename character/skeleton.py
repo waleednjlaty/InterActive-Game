@@ -5,7 +5,9 @@ front-facing stance; Character applies uniform scaling and world positioning.
 """
 
 
+# يخزن شكل الهيكل الأساسي للشخصية كنقاط مفاصل مرجعية.
 class Skeleton:
+    # يعرّف مواقع الرأس والرقبة والكتفين واليدين والوركين والقدمين.
     def __init__(self):
         self.joints = {
             # Head and compact neck.
