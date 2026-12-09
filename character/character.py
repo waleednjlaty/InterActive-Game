@@ -111,18 +111,26 @@ class Character:
             points["right_elbow"], pose["right_elbow"],
         )
 
+        # زاوية دوران مفصل الورك: تدوير مجموعة الرجلين حول نقطة hip.
+        hip_rotation = -180.0
+
+        # تطبيق زاوية الورك على الرجل اليسرى ثم إضافة زاوية الفخذ الخاصة بها.
+        left_hip_angle = hip_rotation + pose["left_leg"]
         points["left_knee"] = rotate_around(
-            points["left_knee"], hip, pose["left_leg"]
+            points["left_knee"], hip, left_hip_angle
         )
         points["left_foot"] = rotate_around(
-            rotate_around(world_point("left_foot"), hip, pose["left_leg"]),
+            rotate_around(world_point("left_foot"), hip, left_hip_angle),
             points["left_knee"], pose["left_knee"],
         )
+
+        # تطبيق زاوية الورك نفسها على الرجل اليمنى.
+        right_hip_angle = hip_rotation + pose["right_leg"]
         points["right_knee"] = rotate_around(
-            points["right_knee"], hip, pose["right_leg"]
+            points["right_knee"], hip, right_hip_angle
         )
         points["right_foot"] = rotate_around(
-            rotate_around(world_point("right_foot"), hip, pose["right_leg"]),
+            rotate_around(world_point("right_foot"), hip, right_hip_angle),
             points["right_knee"], pose["right_knee"],
         )
         return points
