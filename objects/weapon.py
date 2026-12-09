@@ -1,7 +1,9 @@
 """Stylized fictional prop for the character animation."""
 import pygame
 
+# سلاح مرسوم برمجياً للمسار الموسع، مستقل عن FallingAKM في main.py.
 class Weapon:
+    # يهيئ موقع السلاح وسرعته والجاذبية وزاوية الدوران وحالاته.
     def __init__(self, x=640, y=-80):
         self.position = pygame.Vector2(x, y)
         self.velocity = pygame.Vector2()
@@ -13,12 +15,15 @@ class Weapon:
         self.visible = True
         self.hit = False
 
+# خاصية تتيح قراءة إحداثي من متجه الموقع مباشرة.
     @property
     def x(self): return self.position.x
 
+# خاصية تتيح قراءة إحداثي من متجه الموقع مباشرة.
     @property
     def y(self): return self.position.y
 
+    # يحرّك السلاح أثناء سقوطه ويتحقق من وصوله إلى مستوى اصطدام الشخصية.
     def update(self, dt, character):
         if not self.visible or self.held: return
         if self.falling:
@@ -34,12 +39,14 @@ class Weapon:
                 self.hit = True
                 character.change_state("stunned")
 
+    # يوقف السقوط ويثبت السلاح بجانب الشخصية عند التقاطه.
     def attach_to_character(self, character):
         self.held = True
         self.falling = False
         self.position.update(character.x + 24, character.y - 62)
         self.rotation = -4
 
+    # يرسم شكل السلاح على سطح شفاف ثم يعرضه بعد تدويره.
     def draw(self, surface):
         if not self.visible: return
         canvas = pygame.Surface((150, 58), pygame.SRCALPHA)
