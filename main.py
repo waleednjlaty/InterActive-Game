@@ -1,8 +1,12 @@
 """Interactive stick figure scene with an AKM prop and index-finger tracking."""
+# لتحويل بيانات صورة SVG الناتجة إلى ملف يمكن لـ Pygame تحميله.
 import io
+# للتعامل مع مسارات الملفات بشكل صحيح مهما كان مجلد التشغيل.
 from pathlib import Path
 
+# OpenCV لفتح الكاميرا وقراءة إطارات الفيديو ومعالجتها.
 import cv2
+# مكتبة إنشاء نافذة اللعبة والرسم وإدارة الأحداث.
 import pygame
 
 from config import settings
@@ -16,9 +20,11 @@ except ImportError:
     cairosvg = None
 
 
+# المسار الأساسي للمشروع، حتى نعثر على الأصول نسبةً إلى مكان الملف.
 ROOT = Path(__file__).resolve().parent
 
 
+# تفتح الكاميرا، وتجرب طريقة ويندوز أولاً ثم الطريقة العامة عند الفشل.
 def open_camera():
     camera = cv2.VideoCapture(settings.CAMERA_INDEX, cv2.CAP_DSHOW)
     if not camera.isOpened():
@@ -32,6 +38,7 @@ def open_camera():
     return None
 
 
+# تحوّل رسم السلاح SVG إلى صورة Pygame بالحجم المطلوب.
 def load_akm_sprite():
     svg_path = ROOT / "character" / "akm.svg"
     if cairosvg is None:
@@ -41,6 +48,7 @@ def load_akm_sprite():
     return pygame.transform.smoothscale(original, (130, 47))
 
 
+# كائن مستقل يدير سقوط السلاح واصطدامه وارتداده واستقراره.
 class FallingAKM:
     """Drop vertically, hit the head, rebound in a rightward arc, and land horizontally."""
 
@@ -51,6 +59,7 @@ class FallingAKM:
     GROUND_FRICTION_DURATION = 0.28
     GROUND_SLIDE_DISTANCE = 18.0
 
+    # يهيئ صورة السلاح وموقعه وسرعته وحالات مراحل الحركة.
     def __init__(self, sprite, character):
         self.sprite = sprite
         self.x = float(character.x)
@@ -68,10 +77,12 @@ class FallingAKM:
         self.impact_flash = 0.0
 
     @staticmethod
+    # يحوّل التقدم إلى انتقال ناعم يبدأ وينتهي بسرعة منخفضة.
     def _smoothstep(value):
         value = max(0.0, min(1.0, value))
         return value * value * (3.0 - 2.0 * value)
 
+    # يحدّث فيزياء السلاح مرة بكل إطار اعتماداً على زمن الإطار والشخصية.
     def update(self, dt, character):
         self.impact_flash = max(0.0, self.impact_flash - dt)
         if self.landed or not character.landed:
@@ -135,6 +146,7 @@ class FallingAKM:
             self.floor_slide_elapsed = 0.0
             self.impact_flash = 0.16
 
+    # يرسم السلاح بعد تدويره، ويعرض ومضة صغيرة عند الاصطدام.
     def draw(self, surface):
         rotated = pygame.transform.rotate(self.sprite, self.rotation)
         surface.blit(rotated, rotated.get_rect(center=(round(self.x), round(self.y))))
@@ -149,6 +161,7 @@ class FallingAKM:
             )
 
 
+# يقرأ إطار الكاميرا، يجهزه للتتبع، ثم يعرض معاينة مصغرة داخل اللعبة.
 def draw_camera_preview(screen, camera, font, tracker):
     if camera is None:
         screen.blit(font.render("Camera not available", True, (25, 25, 25)), (settings.WIDTH - 250, 70))
@@ -171,6 +184,7 @@ def draw_camera_preview(screen, camera, font, tracker):
     return finger
 
 
+# نقطة تشغيل المشهد: إنشاء العناصر، تشغيل الحلقة، ثم تحرير الموارد.
 def main():
     pygame.init()
     screen = pygame.display.set_mode((settings.WIDTH, settings.HEIGHT))
@@ -200,7 +214,9 @@ def main():
     )
 
     running = True
+    # حلقة اللعبة الرئيسية وتستمر حتى يطلب المستخدم الخروج.
     while running:
+        # الزمن بين الإطارات بالثواني مع حد أعلى لتجنب قفزات الفيزياء الكبيرة.
         dt = min(clock.tick(settings.FPS) / 1000.0, 0.05)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -208,17 +224,23 @@ def main():
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 running = False
 
+        # تحديث حالة وحركة الشخصية أولاً.
         character.update(dt)
+        # تحديث السلاح باستخدام حالة الشخصية وموقع رأسها.
         akm.update(dt, character)
+        # لا تبدأ الشخصية الجلوس وحك الرأس إلا بعد استقرار السلاح.
         if akm.landed:
             character.start_sit_scratch()
 
+        # رسم الخلفية والإطار قبل رسم عناصر المشهد.
         draw_background(screen)
+        # حصر رسم الشخصية والسلاح داخل مساحة اللعب.
         screen.set_clip(play_area)
         character.draw(screen)
         akm.draw(screen)
         screen.set_clip(None)
 
+        # معالجة وعرض الكاميرا؛ finger حالياً لا يُستخدم للتحكم.
         finger = draw_camera_preview(screen, camera, font, tracker)
 
         pygame.display.flip()
