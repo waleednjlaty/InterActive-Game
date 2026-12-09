@@ -2,6 +2,7 @@ import pygame
 from config import settings
 
 
+# يملأ الشاشة بلون الخلفية ثم يرسم إطار مساحة اللعب.
 def draw_background(screen):
     screen.fill(settings.BACKGROUND_COLOR)
 
