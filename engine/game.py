@@ -12,12 +12,15 @@ from effects.explosion import Puff
 from effects.screen_damage import ScreenDamage
 from environment.background import draw_background
 
+# مدير المسار الموسع للعبة؛ يجمع الشخصية والكرة والسلاح والتأثيرات.
 class Game:
+    # يستقبل سطح الرسم وحالة الكاميرا ثم يهيئ عناصر اللعبة.
     def __init__(self,screen,camera_enabled=False):
         self.screen = screen
         self.camera_enabled = camera_enabled
         self.reset()
 
+    # يعيد إنشاء عناصر اللعبة وتصفير المؤقتات والقوائم والحالات.
     def reset(self):
         self.character = Character(640,settings.GROUND_Y)
         self.weapon = Weapon()
@@ -32,6 +35,7 @@ class Game:
         self.font = pygame.font.Font(None,25)
         self.quit_requested = False
 
+    # يترجم ضغطات المفاتيح وأحداث الماوس إلى أوامر داخل اللعبة.
     def handle_event(self,event):
         if event.type == pygame.QUIT: self.quit_requested = True
         elif event.type == pygame.KEYDOWN:
@@ -53,11 +57,13 @@ class Game:
                 self.ball.held = False
                 self.ball.velocity.update(0,0)
 
+    # ينشئ مقذوفاً بصرياً من الشخصية باتجاه نقطة الهدف إذا كانت تحرس.
     def fire_toward(self,target):
         if self.character.state != states.GUARDING: return
         origin = (self.character.x+48,self.character.y-270)
         self.projectiles.append(Projectile(origin,target))
 
+    # يفعّل حدث إصابة الوجه مرة واحدة ويشغل تأثيرات الشاشة والدخان والجسيمات.
     def trigger_face_reaction(self):
         if self.triggered_face_event or self.character.state != states.GUARDING: return
         self.triggered_face_event = True
@@ -67,6 +73,7 @@ class Game:
         self.damage.trigger()
         self.particles.burst(center,34,(80,80,80))
 
+    # يحدّث كل عناصر اللعبة والاصطدامات والمؤثرات في كل إطار.
     def update(self,dt):
         if self.quit_requested: return
         self.character.update(dt)
@@ -102,6 +109,7 @@ class Game:
             self.puff.update(dt)
             if self.puff.time >= self.puff.duration: self.puff = None
 
+    # يرسم الخلفية وجميع العناصر والتأثيرات ثم يعرض الإطار.
     def draw(self):
         draw_background(self.screen)
         pygame.draw.line(self.screen,(35,35,35),
