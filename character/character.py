@@ -70,14 +70,22 @@ class Character:
         cosine = math.cos(angle)
         sine = math.sin(angle)
 
-        # يحوّل مفصلاً من إحداثيات الهيكل المرجعي إلى إحداثيات محلية بعد دوران الجسم.
+        # يحوّل المفصل إلى إحداثيات محلية؛ أثناء الجلوس تدور الرجلان حول الورك
+        # بزاوية 90 درجة مستقلة عن دوران الجذع والرأس والذراعين.
         def world_point(name):
             source_x, source_y = joints[name]
             dx = (source_x - 640) * scale
             dy = (source_y - 340) * scale
+            point_angle = angle
+            if self.sit_started and name in {
+                "left_knee", "right_knee", "left_foot", "right_foot"
+            }:
+                point_angle = math.radians(90.0)
+            point_cosine = math.cos(point_angle)
+            point_sine = math.sin(point_angle)
             return (
-                dx * cosine - dy * sine,
-                dx * sine + dy * cosine,
+                dx * point_cosine - dy * point_sine,
+                dx * point_sine + dy * point_cosine,
             )
 
         # يدوّر نقطة حول مفصل محدد، مثل تدوير الساعد حول المرفق.
@@ -111,28 +119,27 @@ class Character:
             points["right_elbow"], pose["right_elbow"],
         )
 
-        # زاوية دوران مفصل الورك: تدوير مجموعة الرجلين حول نقطة hip.
-        hip_rotation = -180.0
-
-        # تطبيق زاوية الورك على الرجل اليسرى ثم إضافة زاوية الفخذ الخاصة بها.
-        left_hip_angle = hip_rotation + pose["left_leg"]
-        points["left_knee"] = rotate_around(
-            points["left_knee"], hip, left_hip_angle
-        )
-        points["left_foot"] = rotate_around(
-            rotate_around(world_point("left_foot"), hip, left_hip_angle),
-            points["left_knee"], pose["left_knee"],
-        )
-
-        # تطبيق زاوية الورك نفسها على الرجل اليمنى.
-        right_hip_angle = hip_rotation + pose["right_leg"]
-        points["right_knee"] = rotate_around(
-            points["right_knee"], hip, right_hip_angle
-        )
-        points["right_foot"] = rotate_around(
-            rotate_around(world_point("right_foot"), hip, right_hip_angle),
-            points["right_knee"], pose["right_knee"],
-        )
+        # زوايا الورك هنا لا تقلب الرجلين؛ إحداثياتهما تدور 90 درجة فقط أثناء الجلوس.
+        if not self.sit_started:
+            points["left_knee"] = rotate_around(
+                points["left_knee"], hip, pose["left_leg"]
+            )
+            points["left_foot"] = rotate_around(
+                rotate_around(world_point("left_foot"), hip, pose["left_leg"]),
+                points["left_knee"], pose["left_knee"],
+            )
+            points["right_knee"] = rotate_around(
+                points["right_knee"], hip, pose["right_leg"]
+            )
+            points["right_foot"] = rotate_around(
+                rotate_around(world_point("right_foot"), hip, pose["right_leg"]),
+                points["right_knee"], pose["right_knee"],
+            )
+        else:
+            points["left_knee"] = world_point("left_knee")
+            points["left_foot"] = world_point("left_foot")
+            points["right_knee"] = world_point("right_knee")
+            points["right_foot"] = world_point("right_foot")
         return points
 
     # يجد أدنى امتداد مرسوم للشخصية حتى لا تتداخل مع الأرض.
@@ -174,13 +181,12 @@ class Character:
     def update(self, dt):
         self.elapsed += dt
 
-        # وضعية الجلوس: يد تحك الرأس ويد تسند الجسم والرجلان ممدودتان.
+        # بعد استقرار السلاح: يرفع الجذع حول الورك حتى يصبح عمودياً،
+        # بينما تبقى الرجلان ممدودتين أفقياً إلى يسار الشاشة.
         if self.sit_started:
             self.sit_progress = self._clamp(self.sit_progress + dt / 0.85)
             self.scratch_time += dt
             blend = self._smoothstep(self.sit_progress)
-            # Rise smoothly from lying down to an upright seated torso.
-            # Facial features establish the left-facing (-X) gaze.
             self.pose_angle = self._lerp(self.COLLAPSE_ANGLE, 0.0, blend)
             self._keep_body_on_floor()
             return
@@ -193,8 +199,6 @@ class Character:
 
         # محاكاة دوران الجذع نحو الأرض مع الجاذبية والتخميد الزاوي.
         if self.collapsing:
-            # Treat the torso as a falling rigid body. Gravity creates torque;
-            # angular damping absorbs energy as the body settles on the floor.
             angle = math.radians(self.pose_angle)
             lever_length = 70.0
             gravity_torque = (self.gravity / lever_length) * math.sin(angle)
@@ -209,8 +213,6 @@ class Character:
             self.collapse_progress = self._clamp(self.pose_angle / self.COLLAPSE_ANGLE)
             self._keep_body_on_floor()
 
-            # A small amount of angular motion remains until the body naturally
-            # loses momentum; then freeze the final pose.
             if self.pose_angle >= 88.0 and abs(self.angular_velocity) < 0.22:
                 self.pose_angle = self.COLLAPSE_ANGLE
                 self.angular_velocity = 0.0
@@ -232,7 +234,6 @@ class Character:
             self.y = self.upright_landing_y
             self.velocity_y = 0.0
             self.collapsing = True
-            # Initial angular impulse starts the topple; gravity drives the rest.
             self.angular_velocity = 2.35
             self.impact_time = self.elapsed
 
@@ -246,8 +247,6 @@ class Character:
     def _limb_angles(self):
         t = self.elapsed
         p = self.collapse_progress if self.collapsing else 0.0
-        # Limb inertia reacts to the torso's angular speed instead of following
-        # a timed "sleep pose" animation.
         swing = min(1.0, abs(self.angular_velocity) / 3.0) if self.collapsing else 0.0
         fall = {
             "left_arm": 17.0 * math.sin(t * 7.0),
@@ -259,8 +258,6 @@ class Character:
             "right_leg": 16.0 * math.sin(t * 6.0 + 0.7),
             "right_knee": -13.0 * math.sin(t * 7.0 + 0.8),
         }
-        # Tuck the arms toward the torso and draw both legs together as the
-        # body settles. Opposite angles mirror the pose on each side.
         impact_pose = {
             "left_arm": -35.0 - 8.0 * swing,
             "left_elbow": -55.0 - 8.0 * swing,
@@ -272,27 +269,22 @@ class Character:
             "right_knee": 7.0,
         }
 
-        # Once landed, use fixed joint angles instead of oscillating values.
         # وضعية الجلوس: يد تحك الرأس ويد تسند الجسم والرجلان ممدودتان.
         if self.sit_started:
-            # One hand reaches the crown and makes a small repeated scratching
-            # motion; the other arm balances beside the body.
             scratch = math.sin(self.scratch_time * 13.0) * 7.0
             return {
-                # Left hand scratches the crown; right hand supports the body.
+                # اليد اليسرى تحك أعلى الرأس بحركة متكررة، واليمنى تسند الجسم.
                 "left_arm": -112.0 + scratch,
                 "left_elbow": -28.0 + scratch * 0.55,
                 "right_arm": 8.0,
                 "right_elbow": 18.0,
-                # Both thighs extend forward toward screen-left (-X).
-                # A small mirrored spread keeps the two legs visually distinct.
-                "left_leg": 84.0,
+                # زوايا الفخذين صفر لأن دوران الرجلين 90 درجة يطبق حول الورك مباشرة.
+                "left_leg": 0.0,
                 "left_knee": 0.0,
-                "right_leg": 96.0,
+                "right_leg": 0.0,
                 "right_knee": 0.0,
             }
 
-        # وضعية الاستلقاء الثابتة بعد توقف حركة الجسم.
         if self.landed:
             return {
                 "left_arm": -35.0,
@@ -338,10 +330,8 @@ class Character:
         pygame.gfxdraw.aacircle(
             surface, head_center[0], head_center[1], self.HEAD_RADIUS, self.color
         )
-        # وضعية الجلوس: يد تحك الرأس ويد تسند الجسم والرجلان ممدودتان.
+        # وضعية الجلوس: ملامح الوجه تتجه نحو يسار الشاشة.
         if self.sit_started:
-            # Clear left-facing profile: a protruding nose and a visible eye
-            # placed on the screen-left-facing side of the head.
             pygame.draw.line(
                 surface, self.color,
                 (head_center[0] - self.HEAD_RADIUS + 3, head_center[1] + 1),
