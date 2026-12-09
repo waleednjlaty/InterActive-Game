@@ -1,24 +1,33 @@
-class Skeleton:
+"""Reference proportions for the classic Xiao Xiao-style stick figure.
 
+Coordinates are authored in a 1280x720 design space. The pose is a neutral,
+front-facing stance; Character applies uniform scaling and world positioning.
+"""
+
+
+# يخزن شكل الهيكل الأساسي للشخصية كنقاط مفاصل مرجعية.
+class Skeleton:
+    # يعرّف مواقع الرأس والرقبة والكتفين واليدين والوركين والقدمين.
     def __init__(self):
         self.joints = {
+            # Head and compact neck.
             "head": (640, 200),
-            "neck": (640, 235),
+            "neck": (640, 238),
 
-            "left_shoulder": (610, 245),
-            "right_shoulder": (670, 245),
+            # Narrow shoulders and short, slightly angled arms.
+            "left_shoulder": (612, 248),
+            "right_shoulder": (668, 248),
+            "left_elbow": (592, 282),
+            "right_elbow": (688, 282),
+            "left_hand": (584, 316),
+            "right_hand": (696, 316),
 
-            "left_elbow": (585, 285),
-            "right_elbow": (695, 285),
+            # Short torso and compact pelvis.
+            "hip": (640, 340),
 
-            "left_hand": (570, 325),
-            "right_hand": (710, 325),
-
-            "hip": (640, 350),
-
-            "left_knee": (615, 420),
-            "right_knee": (665, 420),
-
-            "left_foot": (600, 490),
-            "right_foot": (680, 490)
+            # Short, slightly separated legs.
+            "left_knee": (620, 405),
+            "right_knee": (660, 405),
+            "left_foot": (610, 490),
+            "right_foot": (670, 490),
         }
