@@ -1,18 +1,23 @@
 """Comic-style screen cracks drawn over the game surface."""
 import pygame
 
+# تأثير تشققات مرئية على الشاشة عند تشغيل حدث الإصابة.
 class ScreenDamage:
+    # يبدأ التأثير معطلاً وبشفافية صفر.
     def __init__(self):
         self.active = False
         self.alpha = 0
 
+    # يفعّل التشققات ويضبط الشفافية الابتدائية.
     def trigger(self):
         self.active = True
         self.alpha = 230
 
+    # يقلل الشفافية تدريجياً حتى يختفي التأثير.
     def update(self, dt):
         if self.active: self.alpha = max(0, self.alpha-8*dt)
 
+    # يرسم التشققات على طبقة شفافة ثم يدمجها مع الشاشة.
     def draw(self, surface):
         if not self.active or self.alpha <= 0: return
         overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
