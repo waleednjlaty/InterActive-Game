@@ -1,14 +1,18 @@
 """Stylized comic smoke puff; not a physical explosion model."""
 import pygame
 
+# تأثير دخان كرتوني مرسوم بدوائر متوسعة، وليس محاكاة انفجار فيزيائي.
 class Puff:
+    # يخزن مركز الدخان ويبدأ مؤقت مدة التأثير.
     def __init__(self, position):
         self.position = pygame.Vector2(position)
         self.time = 0.0
         self.duration = .9
 
+    # يزيد الزمن المنقضي منذ بدء تأثير الدخان.
     def update(self, dt): self.time += dt
 
+    # يكبر الدخان ويخفف شفافيته تدريجياً ثم يرسمه.
     def draw(self, surface):
         if self.time >= self.duration: return
         progress = self.time/self.duration
