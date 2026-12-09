@@ -2,16 +2,20 @@
 import math
 import pygame
 
+# تأثير نجوم كرتونية تدور حول رأس الشخصية عند الدوخة.
 class Stars:
+    # يهيئ زاوية الدوران وحالة التفعيل ونصف قطر المدار.
     def __init__(self):
         self.angle = 0.0
         self.active = False
         self.radius = 38.0
 
+    # يحدّث زاوية دوران النجوم إذا كان التأثير مفعلاً.
     def update(self, dt):
         if self.active:
             self.angle = (self.angle + 210 * dt) % 360
 
+    # يحسب مواقع ثلاث نجوم ويرسمها حول رأس الشخصية.
     def draw(self, surface, character):
         if not self.active: return
         cx, cy = character.x, character.y - 285
