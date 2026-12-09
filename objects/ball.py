@@ -2,7 +2,9 @@
 import pygame
 from config import settings
 
+# يمثل الكرة التي يمكن تحريكها بالماوس أو ربطها بنقطة اليد.
 class Ball:
+    # يضبط موقع الكرة وسرعتها ونصف قطرها ولونها.
     def __init__(self):
         self.position = pygame.Vector2(settings.WIDTH*.72, settings.HEIGHT*.60)
         self.velocity = pygame.Vector2(-95, -25)
@@ -14,6 +16,7 @@ class Ball:
 
     def set_from_hand(self, point): self.position.update(point)
 
+    # يطبق الجاذبية والارتداد عن الأرض وحدود مساحة اللعب.
     def update(self, dt):
         if not self.visible or self.held: return
         self.velocity.y += settings.BALL_GRAVITY*dt
@@ -31,6 +34,7 @@ class Ball:
         elif self.position.x > right:
             self.position.x = right; self.velocity.x *= -1
 
+    # يرسم ظل الكرة وجسمها ولمعة سطحها.
     def draw(self, surface):
         if not self.visible: return
         c = (round(self.position.x), round(self.position.y))
